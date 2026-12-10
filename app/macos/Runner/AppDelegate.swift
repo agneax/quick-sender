@@ -49,7 +49,7 @@ class AppDelegate: FlutterAppDelegate {
     }
     
     override func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-        showQuick SenderFromMenuBar()
+        showQuickSenderFromMenuBar()
         return false
     }
     
@@ -87,7 +87,7 @@ class AppDelegate: FlutterAppDelegate {
             let menu = NSMenu()
             
             let openString = i18n["open"]!
-            let openItem = NSMenuItem(title: openString, action: #selector(showQuick SenderFromMenuBar), keyEquivalent: "o")
+            let openItem = NSMenuItem(title: openString, action: #selector(showQuickSenderFromMenuBar), keyEquivalent: "o")
             menu.addItem(openItem)
             
             let quitString = i18n["quit"]!
@@ -109,8 +109,8 @@ class AppDelegate: FlutterAppDelegate {
         }
     }
     
-    @objc func showQuick SenderFromMenuBar() {
-        channel?.invokeMethod("showQuick SenderFromMenuBar", arguments: nil)
+    @objc func showQuickSenderFromMenuBar() {
+        channel?.invokeMethod("showQuickSenderFromMenuBar", arguments: nil)
     }
     
     @objc private func quitApp() {
@@ -138,7 +138,7 @@ class AppDelegate: FlutterAppDelegate {
         Defaults[.pendingFiles] = []
         Defaults[.pendingStrings] = []
         
-        self.showQuick SenderFromMenuBar()
+        self.showQuickSenderFromMenuBar()
     }
     
     // START: handle opened files
