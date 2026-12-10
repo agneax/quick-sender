@@ -51,9 +51,9 @@ jobs:
         with:
           distribution: 'temurin'
           java-version: '21'
-      - uses: subosito/flutter-action@v2
+      - uses: flutter-actions/setup-flutter@v4
         with:
-          flutter-version: ${{ env.FLUTTER_VERSION }}
+          version: ${{ env.FLUTTER_VERSION }}
           channel: "stable"
       - name: Setup Rust
         run: rustup toolchain install --profile minimal
@@ -100,9 +100,9 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y clang cmake libgtk-3-dev ninja-build libayatana-appindicator3-dev lld
-      - uses: subosito/flutter-action@v2
+      - uses: flutter-actions/setup-flutter@v4
         with:
-          flutter-version: ${{ env.FLUTTER_VERSION }}
+          version: ${{ env.FLUTTER_VERSION }}
           channel: "stable"
       - name: Setup Rust
         run: rustup toolchain install --profile minimal
@@ -175,9 +175,9 @@ jobs:
     steps:
       - run: git config --system core.longpaths true
       - uses: actions/checkout@v6
-      - uses: subosito/flutter-action@v2
+      - uses: flutter-actions/setup-flutter@v4
         with:
-          flutter-version: ${{ env.FLUTTER_VERSION }}
+          version: ${{ env.FLUTTER_VERSION }}
           channel: "stable"
       - name: Setup Rust
         run: rustup toolchain install --profile minimal
@@ -215,9 +215,9 @@ jobs:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v6
-      - uses: subosito/flutter-action@v2
+      - uses: flutter-actions/setup-flutter@v4
         with:
-          flutter-version: ${{ env.FLUTTER_VERSION }}
+          version: ${{ env.FLUTTER_VERSION }}
           channel: "stable"
       - name: Setup Rust
         run: |
