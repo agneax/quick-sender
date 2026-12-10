@@ -1,209 +1,83 @@
 # Contributing to Quick Sender
 
-Quick Sender is an open-source project, and we welcome contributions from anyone who is interested in helping improve the app. Whether you're a developer, a translator, or a documentation writer, there are many ways to get involved.
+Thank you for helping improve **Quick Sender**! This guide keeps setup and testing simple.
 
-Quick Sender disallows AI generated contributions unless:
+---
 
-- they are bug fixes or
-- very small or
-- you prove your expertise in your field
+## Project Layout
 
-## Getting Started
+| Folder | Purpose |
+|---|---|
+| `app/` | Flutter UI, state management (Refena), settings, and platform code |
+| `packages/quick_sender_isolates/` | Dart isolate layer + `flutter_rust_bridge` bindings |
+| `packages/core/` | Rust core library (HTTP server/client, TLS, multicast discovery, WebRTC) |
+| `packages/typed_isolates/` | Typed Dart isolate wrapper |
+| `cli/` | Rust terminal client (`quick_sender-cli`) |
+| `server/` | WebSocket signaling server for WebRTC |
 
-If you're interested in contributing code to Quick Sender, you'll need to follow these steps:
+---
 
-## Run
+## Setup
 
-After you have installed [Flutter](https://flutter.dev), then you can start this app by typing the following commands:
+1. Install **Flutter** (`3.41.9`, see `.fvmrc`) and **Rust** (`1.97.1`, see `rust-toolchain.toml`).
+2. Fetch dependencies:
 
-```shell
+```bash
 cd app
 flutter pub get
-dart run build_runner build -d
+```
+
+3. Run the app:
+
+```bash
 flutter run
 ```
 
-## Translation
+---
 
-You can help in translating this app to other languages!
+## Code Generation
 
-1. Fork this repository
-2. Choose one
-   - Add missing translations in existing languages: Only update `_missing_translations_<locale>.json` in [assets/i18n](https://github.com/quicksender/quicksender/tree/main/app/assets/i18n)
-   - Fix existing translations: Update `strings_<locale>.i18n.json` in [assets/i18n](https://github.com/quicksender/quicksender/tree/main/app/assets/i18n)
-   - Add new languages: Create a new file, see also: [locale codes](https://saimana.com/list-of-country-locale-code/).
-3. Optional: Re-run this app
-   1. Run `cd app` to enter the app directory.
-   2. Make sure you have [run](#run) this app once.
-   3. Update translations via `flutter pub run slang`
-   4. Run the app via `flutter run`
-4. Open a pull request
-
-**_Take note:_ Fields decorated with `@` are not meant to be translated, they are not used in the app in any way, being merely informative text about the file or to give context to the translator.**
-
-Thanks to all [translators](https://github.com/quicksender/quicksender/tree/main/app/lib/pages/about/translators.dart)!
-
-## Contributing Guidelines
-
-Before you submit a pull request to Quick Sender, please ensure that you have followed these guidelines:
-
-- Code should be well-documented and formatted according to the [Dart Style Guide](https://dart.dev/guides/language/effective-dart/style).
-- All changes should be covered by tests.
-- Commits should be well-written and descriptive, with a clear summary of the changes made and any relevant context.
-- Pull requests should target the `main` branch and include a clear summary of the changes made.
-
-## Bug Reports and Feature Requests
-
-If you encounter a bug in Quick Sender or have a feature request, please submit an issue to the [issue tracker](https://github.com/quicksender/quicksender/issues). Please be sure to provide a clear description of the problem or feature request, along with any relevant context or steps to reproduce the issue.
-
-## Security Issues
-
-If you discover a security issue in Quick Sender, please do not submit an issue to the public issue tracker. Instead, please email us directly at [support@quicksender.app](mailto:support@quicksender.app) so that we can address the issue as quickly and effectively as possible.
-
-## Distribution
-
-Git based distribution:
-
-| Channel        | Repository          | Maintainer                                         |
-|----------------|---------------------|----------------------------------------------------|
-| [Winget][]     | [Winget Repo][]     | [@sitiom][], [@Tienisto], Github Actions           |
-| [Scoop][]      | [Scoop Repo][]      | [@sitiom][], [@Tienisto], Github Actions           |
-| [Chocolatey][] | [Chocolatey Repo][] | [@brogers5][]                                      |
-| [Homebrew][]   | [Homebrew Repo][]   | [@Tienisto][], Homebrew autobump                    |
-| Homebrew (`quick_sender-cli`) | [Homebrew CLI Repo][] | [@ShlomoCode][], Homebrew autobump |
-| [Flathub][]    | [Flathub Repo][]    | [@proletarius101][], [@Tienisto][], Github Actions |
-| [AUR][]        | [AUR Repo][]        | [@Nixuge][]                                        |
-| [Nixpkgs][]    | [Nixpkgs Repo][]    | [@sikmir][], [@linsui][]                           |
-| [F-Droid][]    | [F-Droid Repo][]    | [@linsui][], [@Tienisto][], [F-Droid CI][]         |
-| [Snap][]       | [Snap Repo][]       | [@thatLeaflet][]                                   |
-
-[winget]: https://github.com/microsoft/winget-pkgs/tree/master/manifests/l/Quick Sender/Quick Sender
-[winget repo]: https://github.com/microsoft/winget-pkgs/tree/master/manifests/l/Quick Sender/Quick Sender
-[scoop]: https://scoop.sh/#/apps?s=0&d=1&o=true&q=quick_sender&id=fb88113be361ca32c0dcac423cb4afdeda0b0c66
-[scoop repo]: https://github.com/ScoopInstaller/Extras/blob/master/bucket/quick_sender.json
-[chocolatey]: https://community.chocolatey.org/packages/quick_sender
-[chocolatey repo]: https://github.com/brogers5/chocolatey-package-quick_sender/tree/main
-[homebrew]: https://formulae.brew.sh/cask/quick_sender
-[homebrew repo]: https://github.com/Homebrew/homebrew-cask/blob/master/Casks/l/quick_sender.rb
-[homebrew cli repo]: https://github.com/Homebrew/homebrew-core/blob/main/Formula/l/quick_sender-cli.rb
-[flathub]: https://flathub.org/apps/details/org.quicksender.quicksender_app
-[flathub repo]: https://github.com/flathub/org.quicksender.quicksender_app
-[aur]: https://aur.archlinux.org/packages/quick_sender-bin
-[aur repo]: https://aur.archlinux.org/quick_sender-bin.git
-[nixpkgs]: https://search.nixos.org/packages?show=quick_sender
-[nixpkgs repo]: https://github.com/NixOS/nixpkgs/blob/master/pkgs/applications/networking/quick_sender/default.nix
-[f-droid]: https://f-droid.org/packages/org.quicksender.quicksender_app
-[f-droid repo]: https://gitlab.com/fdroid/fdroiddata/-/blob/master/metadata/org.quicksender.quicksender_app.yml
-[snap]: https://snapcraft.io/quick_sender
-[snap repo]: https://github.com/quick_sender/snap
-
-Manual distribution:
-
-| Channel        | Maintainer                               |
-|----------------|------------------------------------------|
-| [App Store][]  | [@Tienisto](https://github.com/Tienisto) |
-| [Play Store][] | [@Tienisto](https://github.com/Tienisto) |
-| [Amazon][]     | [@Tienisto](https://github.com/Tienisto) |
-
-[app store]: https://apps.apple.com/us/app/quick_sender/id1661733229
-[play store]: https://play.google.com/store/apps/details?id=org.quicksender.quicksender_app
-[amazon]: https://www.amazon.com/dp/B0BW6MP732
-
-Binary distribution:
-
-| Type        | Maintainer    | Credits                      |
-|-------------|---------------|------------------------------|
-| Windows ZIP | [@Tienisto][] |                              |
-| MSIX        | [@Tienisto][] |                              |
-| EXE         | [@Tienisto][] |                              |
-| APK         | [@Tienisto][] |                              |
-| TAR         | [@Tienisto][] |                              |
-| DEB         | [@Tienisto][] |                              |
-| AppImage    | [@Tienisto][] | [@TheGB0077][]               |
-| DMG         | [@Tienisto][] |                              |
-
-[@Tienisto]: https://github.com/Tienisto
-[@ShlomoCode]: https://github.com/ShlomoCode
-[@TheGB0077]: https://github.com/TheGB0077
-[@sitiom]: https://github.com/sitiom
-[@Nixuge]: https://github.com/Nixuge
-[@proletarius101]: https://github.com/proletarius101
-[@brogers5]: https://github.com/brogers5
-[@sikmir]: https://github.com/sikmir
-[@linsui]: https://github.com/linsui
-[@thatLeaflet]: https://github.com/thatLeaflet
-[F-Droid CI]: https://gitlab.com/fdroidci
-
-TODO:
-
-You can help in publishing Quick Sender on more platforms. Please create an issue to notify us!
-
-- Traditional Linux distributions (Debian, Fedora, etc.)
-- (Your idea here)
-
-## Notes
-
-Useful notes.
-
-### Compile production APK
-
-You will need the signing keys to generate an APK.
-
-Either generate one or use the debug signing options:
-
-```groovy
-// File: android/app/build.gradle
-buildTypes {
-  release {
-    signingConfig signingConfigs.debug // using debug signing
-  }
-}
-```
-
-### Bump Flutter
-
-Suppose we want to update flutter to `3.41.9`:
-
-1. Update flutter from fvm: `fvm use 3.41.9`
-2. Update flutter from submodule:
-   1. `git submodule update --init`
-   2. `cd support/submodules/flutter`
-   3. `git fetch`
-   4. `git checkout 3.41.9`
-   5. `cd ../../..`
-   6. `git add support/submodules/flutter`
-3. Update flutter constraints:
-   1. In CI: `.github/workflows/ci.yml`
-   2. In pubspec: `pubspec.yaml`
-
-### Release
-
-Make sure to set up the self-hosted runner to compile arm64 linux binaries.
-
-To set up the runner, follow the following instructions:
-
-Install Flutter
+If you edit models or translations:
 
 ```bash
-sudo apt install git
-git clone https://github.com/flutter/flutter.git $HOME/flutter
-nano $HOME/.bashrc
+# From app/
+dart run build_runner build
+dart run slang
 ```
 
-Add the following to the end of the file:
+If you edit Rust bridge APIs in `packages/quick_sender_isolates/rust/`:
 
 ```bash
-export PATH="$PATH:$HOME/flutter/bin"
+cd packages/quick_sender_isolates
+flutter_rust_bridge_codegen generate
 ```
 
-Restart the terminal.
+---
+
+## Checks Before Submitting a PR
 
 ```bash
-flutter doctor
+# Format & analyze Dart
+cd app
+dart format --set-exit-if-changed lib test
+flutter analyze
+flutter test
+
+# Test Rust core
+cd ../packages/core
+cargo clippy --features full --all-targets
+cargo test --features full
 ```
 
-Next, follow the instructions to set up the GitHub runner.
+---
 
-Start the "Release Draft" workflow from the "Actions" tab: https://github.com/quicksender/quicksender/actions/workflows/release.yml
+## Releasing a New Version
 
-Finally, compile binaries not yet supported by the pipeline.
+1. Update the version in:
+   - `app/pubspec.yaml`
+   - `cli/Cargo.toml`
+   - `support/scripts/compile_windows_exe-inno.iss`
+   - `support/build/msix/content/AppxManifest.xml`
+   - `support/build/appimage/AppImageBuilder_x86_64.yml`
+   - `support/build/appimage/AppImageBuilder_arm_64.yml`
+2. Push a tag (e.g. `v1.0.0`) or run the **Build & Release All Platforms** workflow in GitHub Actions.

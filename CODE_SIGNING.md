@@ -1,18 +1,10 @@
-# Code signing policy
+# Code Signing
 
-Free code signing provided by [SignPath.io](https://signpath.io/), certificate by [SignPath Foundation](https://signpath.org/).
+This document explains how **Quick Sender** handles signing for release builds.
 
-Official Windows release artifacts (portable ZIP, EXE installer, MSIX helper) are built automatically from the source code in the [Quick Sender repository](https://github.com/quicksender/quicksender) using GitHub Actions ([release workflow](.github/workflows/release.yml)) and signed through SignPath. Every signing request is manually approved by an approver listed below.
-
-Only binaries built by Quick Sender are signed. Third-party binaries that are packaged with the app are distributed as provided by their upstream projects and do not receive the Quick Sender signing operation.
-
-Signed Windows files show **SignPath Foundation** as the publisher because the certificate belongs to the foundation, not to the Quick Sender project.
-
-## Team roles
-
-- Committers and reviewers: [@Tienisto](https://github.com/Tienisto)
-- Approvers: [@Tienisto](https://github.com/Tienisto)
-
-## Privacy
-
-Quick Sender's privacy policy is available at [quicksender.app/privacy](https://quicksender.app/privacy).
+| Platform | Signing Behavior |
+|---|---|
+| **Android** | Signed with `ANDROID_KEY_STORE` and `ANDROID_KEY_PROPERTIES` secrets when configured; otherwise CI generates a release keystore so APKs remain installable. |
+| **Linux** | Distributed as `.deb`, `.tar.gz`, and CLI archives built directly from source in GitHub Actions. |
+| **Windows** | Distributed as an Inno Setup `.exe` installer and portable `.zip` built in GitHub Actions. |
+| **macOS** | Distributed as a `.zip` `.app` bundle built on `macos-latest`. |
