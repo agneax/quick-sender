@@ -63,6 +63,12 @@ Supported by TestMu AI
 |---|---|
 | ![Receive via Link QR](docs/screenshots/03-receive-via-link-qr.png) | ![Settings Dark](docs/screenshots/04-settings-dark.png) |
 
+### Mobile
+
+| Receive | Send Radar | Receive via Link (Auto QR) | Settings (Dark) |
+|---|---|---|---|
+| ![Mobile Receive](docs/screenshots/05-mobile-receive.png) | ![Mobile Send Radar](docs/screenshots/06-mobile-send-radar.png) | ![Mobile Receive via Link](docs/screenshots/07-mobile-receive-via-link-qr.png) | ![Mobile Settings Dark](docs/screenshots/08-mobile-settings-dark.png) |
+
 ## Download
 
 [![Packaging status](https://repology.org/badge/tiny-repos/quick_sender.svg)](https://repology.org/project/quick_sender/versions)
