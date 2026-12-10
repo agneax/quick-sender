@@ -1,0 +1,10 @@
+name: _quick_sender_workspace
+publish_to: none
+
+environment:
+  sdk: ^3.11.0
+
+workspace:
+  - app
+  - packages/quick_sender_isolates
+  - packages/typed_isolates

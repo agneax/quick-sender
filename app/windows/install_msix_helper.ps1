@@ -1,0 +1,1 @@
+Add-AppxPackage .\quick_sender_msix_helper.msix -ExternalLocation $(Get-Location)

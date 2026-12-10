@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=Quick Sender
+Exec=quick_sender_app
+Icon=quick_sender
+Type=Application
+Terminal=false
+Categories=Utility;
+Comment=
+StartupWMClass=org.quicksender.quicksender_app
