@@ -32,12 +32,16 @@ jobs:
           echo "version=$VERSION" >> $GITHUB_OUTPUT
       - name: Resolve release tag
         id: get_tag
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           if [[ "${{ github.ref }}" == refs/tags/* ]]; then
-            echo "tag=${GITHUB_REF_NAME}" >> $GITHUB_OUTPUT
+            TAG="${GITHUB_REF_NAME}"
           else
-            echo "tag=${{ github.event.inputs.tag || format('v{0}', steps.get_version.outputs.version) }}" >> $GITHUB_OUTPUT
+            TAG="${{ github.event.inputs.tag || format('v{0}', steps.get_version.outputs.version) }}"
           fi
+          echo "tag=$TAG" >> $GITHUB_OUTPUT
+          gh release view "$TAG" --repo "${{ github.repository }}" >/dev/null 2>&1 || gh release create "$TAG" --title "Quick Sender $TAG" --notes "Release $TAG" --repo "${{ github.repository }}"
 
   android_apk:
     needs: version
@@ -89,14 +93,11 @@ jobs:
           cp build/app/outputs/flutter-apk/app-release.apk "../QuickSender-${{ needs.version.outputs.version }}-android-armeabi-v7a.apk"
           flutter build apk --release --target-platform android-x64
           cp build/app/outputs/flutter-apk/app-release.apk "../QuickSender-${{ needs.version.outputs.version }}-android-x86_64.apk"
-      - name: Prepare named APKs
+      - name: Publish APKs directly to Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          mkdir -p out
-          mv QuickSender-*-android-*.apk out/
-      - uses: actions/upload-artifact@v6
-        with:
-          name: release-android
-          path: out/*.apk
+          gh release upload "${{ needs.version.outputs.tag }}" QuickSender-*-android-*.apk --clobber --repo "${{ github.repository }}"
 
   linux_x64:
     needs: version
@@ -171,10 +172,11 @@ jobs:
           } > "$PKG_DIR/DEBIAN/postinst"
           chmod 0755 "$PKG_DIR/DEBIAN/postinst"
           dpkg-deb --build --root-owner-group "$PKG_DIR" "out/QuickSender-${V}-linux-x64.deb"
-      - uses: actions/upload-artifact@v6
-        with:
-          name: release-linux
-          path: out/*
+      - name: Publish Linux packages directly to Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release upload "${{ needs.version.outputs.tag }}" out/* --clobber --repo "${{ github.repository }}"
 
   windows_x64:
     needs: version
@@ -212,10 +214,11 @@ jobs:
           iscc /DSkipSignTool /DSkipMsixHelper "/DPayloadDir=${{ runner.temp }}\inno" "/DResultDir=${{ runner.temp }}\inno-result" support\scripts\compile_windows_exe-inno.iss
           $exe = Get-ChildItem "${{ runner.temp }}\inno-result\*.exe" | Select-Object -First 1
           Copy-Item -Path $exe.FullName -Destination "out\QuickSender-$V-windows-x64-setup.exe"
-      - uses: actions/upload-artifact@v6
-        with:
-          name: release-windows
-          path: out/*
+      - name: Publish Windows packages directly to Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release upload "${{ needs.version.outputs.tag }}" out/* --clobber --repo "${{ github.repository }}"
 
   macos_universal:
     needs: version
@@ -237,26 +240,11 @@ jobs:
           flutter build macos --release --config-only
           pod install --project-directory=macos
           xcodebuild -workspace macos/Runner.xcworkspace -scheme Runner -configuration Release -derivedDataPath build/macos CODE_SIGN_IDENTITY="" CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=NO build
-      - name: Package macOS ZIP
+      - name: Package & Publish macOS ZIP directly to Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           V="${{ needs.version.outputs.version }}"
           mkdir -p out
           ditto -c -k --sequesterRsrc --keepParent "app/build/macos/Build/Products/Release/Quick Sender.app" "out/QuickSender-${V}-macos.zip" || ditto -c -k --sequesterRsrc --keepParent app/build/macos/Build/Products/Release/*.app "out/QuickSender-${V}-macos.zip"
-      - uses: actions/upload-artifact@v6
-        with:
-          name: release-macos
-          path: out/*.zip
-
-  publish_release:
-    needs: [version, android_apk, linux_x64, windows_x64, macos_universal]
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/download-artifact@v7
-        with:
-          path: artifacts
-      - name: Upload all platform executables to GitHub Release
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          TAG="${{ needs.version.outputs.tag }}"
-          find artifacts -type f -print0 | xargs -0 gh release upload "$TAG" --clobber --repo "${{ github.repository }}"
+          gh release upload "${{ needs.version.outputs.tag }}" out/*.zip --clobber --repo "${{ github.repository }}"
