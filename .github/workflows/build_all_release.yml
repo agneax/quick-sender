@@ -227,7 +227,9 @@ jobs:
         working-directory: app
         run: |
           flutter pub get
-          flutter build macos --release
+          flutter build macos --release --config-only
+          pod install --project-directory=macos
+          xcodebuild -workspace macos/Runner.xcworkspace -scheme Runner -configuration Release -derivedDataPath build/macos CODE_SIGN_IDENTITY="" CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=NO build
       - name: Package macOS ZIP
         run: |
           V="${{ needs.version.outputs.version }}"
