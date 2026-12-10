@@ -1,0 +1,258 @@
+name: Build & Release All Platforms
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag (e.g. v1.19.0)'
+        required: false
+        default: 'v1.19.0'
+  push:
+    tags:
+      - 'v*'
+
+env:
+  FLUTTER_VERSION: "3.41.9"
+
+permissions:
+  contents: write
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.get_version.outputs.version }}
+      tag: ${{ steps.get_tag.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v6
+      - name: Get version from pubspec.yaml
+        id: get_version
+        run: |
+          VERSION=$(sed -n 's/^version: \([0-9]*\.[0-9]*\.[0-9]*\).*/\1/p' app/pubspec.yaml)
+          echo "version=$VERSION" >> $GITHUB_OUTPUT
+      - name: Resolve release tag
+        id: get_tag
+        run: |
+          if [[ "${{ github.ref }}" == refs/tags/* ]]; then
+            echo "tag=${GITHUB_REF_NAME}" >> $GITHUB_OUTPUT
+          else
+            echo "tag=${{ github.event.inputs.tag || format('v{0}', steps.get_version.outputs.version) }}" >> $GITHUB_OUTPUT
+          fi
+
+  android_apk:
+    needs: version
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v6
+      - name: Remove proprietary dependencies
+        run: sh support/scripts/remove_proprietary_dependencies.sh
+      - name: Set up JDK 21
+        uses: actions/setup-java@v5
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: "stable"
+      - name: Setup Rust
+        run: rustup toolchain install --profile minimal
+      - name: Configure Android signing (secret or ephemeral release keystore)
+        env:
+          KEY_PROPS: ${{ secrets.ANDROID_KEY_PROPERTIES }}
+          KEY_STORE: ${{ secrets.ANDROID_KEY_STORE }}
+        run: |
+          if [ -n "$KEY_PROPS" ] && [ -n "$KEY_STORE" ]; then
+            echo "$KEY_PROPS" | base64 -di > app/android/key.properties
+            mkdir -p secrets
+            echo "$KEY_STORE" | base64 -di > secrets/android-keystore.jks
+          else
+            keytool -genkeypair -v -keystore app/android/release-keystore.jks \
+              -alias quicksender -keyalg RSA -keysize 2048 -validity 10000 \
+              -storepass quicksender123 -keypass quicksender123 \
+              -dname "CN=Quick Sender, OU=App, O=QuickSender, L=Local, ST=Local, C=US"
+            cat > app/android/key.properties <<EOF
+storePassword=quicksender123
+keyPassword=quicksender123
+keyAlias=quicksender
+storeFile=../release-keystore.jks
+EOF
+          fi
+      - name: Dependencies
+        working-directory: app
+        run: flutter pub get
+      - name: Build APKs
+        working-directory: app
+        run: flutter build apk --split-per-abi
+      - name: Prepare named APKs
+        run: |
+          V="${{ needs.version.outputs.version }}"
+          mkdir -p out
+          cp app/build/app/outputs/flutter-apk/app-arm64-v8a-release.apk "out/QuickSender-${V}-android-arm64-v8a.apk"
+          cp app/build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk "out/QuickSender-${V}-android-armeabi-v7a.apk"
+          cp app/build/app/outputs/flutter-apk/app-x86_64-release.apk "out/QuickSender-${V}-android-x86_64.apk"
+      - uses: actions/upload-artifact@v6
+        with:
+          name: release-android
+          path: out/*.apk
+
+  linux_x64:
+    needs: version
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v6
+      - name: Install Linux deps
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang cmake libgtk-3-dev ninja-build libayatana-appindicator3-dev lld
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: "stable"
+      - name: Setup Rust
+        run: rustup toolchain install --profile minimal
+      - name: Build Linux release
+        working-directory: app
+        run: |
+          flutter pub get
+          flutter build linux --release
+      - name: Build Linux CLI
+        run: cargo build --release --package quick_sender-cli
+      - name: Package .deb, .tar.gz, and CLI
+        run: |
+          V="${{ needs.version.outputs.version }}"
+          mkdir -p out
+          tar -C app/build/linux/x64/release/bundle -czf "out/QuickSender-${V}-linux-x64.tar.gz" .
+          tar -C target/release -czf "out/QuickSender-${V}-cli-linux-x64.tar.gz" quick_sender-cli || tar -C target/release -czf "out/QuickSender-${V}-cli-linux-x64.tar.gz" quick-sender || true
+
+          PKG_DIR="/tmp/quick-sender-deb"
+          rm -rf "$PKG_DIR"
+          mkdir -p "$PKG_DIR/DEBIAN" "$PKG_DIR/usr/share/quick_sender_app" "$PKG_DIR/usr/bin" "$PKG_DIR/usr/share/applications" "$PKG_DIR/usr/share/pixmaps"
+          for sz in 32 128 256 512; do
+            mkdir -p "$PKG_DIR/usr/share/icons/hicolor/${sz}x${sz}/apps"
+            cp "app/assets/img/logo-${sz}.png" "$PKG_DIR/usr/share/icons/hicolor/${sz}x${sz}/apps/org.quicksender.quicksender_app.png"
+          done
+          cp app/assets/img/logo-256.png "$PKG_DIR/usr/share/pixmaps/org.quicksender.quicksender_app.png"
+          cp -a app/build/linux/x64/release/bundle/* "$PKG_DIR/usr/share/quick_sender_app/"
+          ln -s /usr/share/quick_sender_app/quick_sender_app "$PKG_DIR/usr/bin/quick_sender_app"
+          cat > "$PKG_DIR/usr/share/applications/org.quicksender.quicksender_app.desktop" <<EOF
+[Desktop Entry]
+Name=Quick Sender
+GenericName=An open source cross-platform alternative to AirDrop
+Exec=/usr/bin/quick_sender_app %U
+Icon=org.quicksender.quicksender_app
+Terminal=false
+Type=Application
+Categories=GTK;FileTransfer;Utility;
+Keywords=Sharing;LAN;Files;
+StartupNotify=true
+StartupWMClass=org.quicksender.quicksender_app
+EOF
+          INSTALLED_KB=$(du -sk "$PKG_DIR/usr" | cut -f1)
+          cat > "$PKG_DIR/DEBIAN/control" <<EOF
+Package: quick-sender
+Version: ${V}
+Section: x11
+Priority: optional
+Architecture: amd64
+Installed-Size: $INSTALLED_KB
+Maintainer: Quick Sender <support@quicksender.app>
+Depends: libc6 (>= 2.34), libayatana-appindicator3-1, libegl1, libgles2, xdg-user-dirs, libgtk-3-0
+Description: Quick Sender - Share files with nearby devices over local network
+ An open source cross-platform alternative to AirDrop.
+EOF
+          cat > "$PKG_DIR/DEBIAN/postinst" <<EOF
+#!/bin/sh
+set -e
+command -v gtk-update-icon-cache >/dev/null 2>&1 && gtk-update-icon-cache -f -t /usr/share/icons/hicolor || true
+command -v update-desktop-database >/dev/null 2>&1 && update-desktop-database -q /usr/share/applications || true
+EOF
+          chmod 0755 "$PKG_DIR/DEBIAN/postinst"
+          dpkg-deb --build --root-owner-group "$PKG_DIR" "out/QuickSender-${V}-linux-x64.deb"
+      - uses: actions/upload-artifact@v6
+        with:
+          name: release-linux
+          path: out/*
+
+  windows_x64:
+    needs: version
+    runs-on: windows-latest
+    steps:
+      - run: git config --system core.longpaths true
+      - uses: actions/checkout@v6
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: "stable"
+      - name: Setup Rust
+        run: rustup toolchain install --profile minimal
+      - name: Build MSIX helper
+        run: |
+          $makepri = Get-ChildItem 'C:\Program Files (x86)\Windows Kits\10\bin\10.*\x64\makepri.exe' | Select-Object -Last 1
+          & $makepri.FullName new /pr support\build\msix\content /cf support\build\msix\priconfig.xml /mn support\build\msix\content\AppxManifest.xml /of support\build\msix\content\resources.pri /o
+          & 'C:\Program Files (x86)\Windows Kits\10\App Certification Kit\makeappx.exe' pack /o /d support\build\msix\content /nv /p app\windows\quick_sender_msix_helper.msix
+      - name: Build Windows app
+        working-directory: app
+        run: |
+          flutter pub get
+          flutter build windows --release
+      - name: Package portable ZIP & Inno Setup EXE
+        run: |
+          $V = "${{ needs.version.outputs.version }}"
+          New-Item -ItemType Directory -Force -Path "out" | Out-Null
+          Compress-Archive -Path "app\build\windows\x64\runner\Release\*" -DestinationPath "out\QuickSender-$V-windows-x64-portable.zip" -Force
+
+          New-Item -ItemType Directory -Force -Path "${{ runner.temp }}\inno" | Out-Null
+          New-Item -ItemType Directory -Force -Path "${{ runner.temp }}\inno-result" | Out-Null
+          Copy-Item -Path "app\build\windows\x64\runner\Release\*" -Destination "${{ runner.temp }}\inno" -Recurse
+          Copy-Item -Path "app\assets\packaging\logo.ico" -Destination "${{ runner.temp }}\inno"
+          Copy-Item -Path "support\build\windows\x64\*" -Destination "${{ runner.temp }}\inno" -Recurse
+          iscc /DSkipSignTool /DSkipMsixHelper "/DPayloadDir=${{ runner.temp }}\inno" "/DResultDir=${{ runner.temp }}\inno-result" support\scripts\compile_windows_exe-inno.iss
+          $exe = Get-ChildItem "${{ runner.temp }}\inno-result\*.exe" | Select-Object -First 1
+          Copy-Item -Path $exe.FullName -Destination "out\QuickSender-$V-windows-x64-setup.exe"
+      - uses: actions/upload-artifact@v6
+        with:
+          name: release-windows
+          path: out/*
+
+  macos_universal:
+    needs: version
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: "stable"
+      - name: Setup Rust
+        run: |
+          rustup toolchain install --profile minimal
+          rustup target add aarch64-apple-darwin x86_64-apple-darwin
+      - name: Build macOS app
+        working-directory: app
+        run: |
+          flutter pub get
+          flutter build macos --release
+      - name: Package macOS ZIP
+        run: |
+          V="${{ needs.version.outputs.version }}"
+          mkdir -p out
+          ditto -c -k --sequesterRsrc --keepParent "app/build/macos/Build/Products/Release/Quick Sender.app" "out/QuickSender-${V}-macos.zip" || ditto -c -k --sequesterRsrc --keepParent app/build/macos/Build/Products/Release/*.app "out/QuickSender-${V}-macos.zip"
+      - uses: actions/upload-artifact@v6
+        with:
+          name: release-macos
+          path: out/*.zip
+
+  publish_release:
+    needs: [version, android_apk, linux_x64, windows_x64, macos_universal]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          path: artifacts
+      - name: Upload all platform executables to GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="${{ needs.version.outputs.tag }}"
+          find artifacts -type f -print0 | xargs -0 gh release upload "$TAG" --clobber --repo "${{ github.repository }}"
