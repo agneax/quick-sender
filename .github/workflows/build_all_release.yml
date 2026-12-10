@@ -71,12 +71,7 @@ jobs:
               -alias quicksender -keyalg RSA -keysize 2048 -validity 10000 \
               -storepass quicksender123 -keypass quicksender123 \
               -dname "CN=Quick Sender, OU=App, O=QuickSender, L=Local, ST=Local, C=US"
-            cat > app/android/key.properties <<EOF
-storePassword=quicksender123
-keyPassword=quicksender123
-keyAlias=quicksender
-storeFile=../release-keystore.jks
-EOF
+            printf "storePassword=quicksender123\nkeyPassword=quicksender123\nkeyAlias=quicksender\nstoreFile=../release-keystore.jks\n" > app/android/key.properties
           fi
       - name: Dependencies
         working-directory: app
@@ -135,38 +130,38 @@ EOF
           cp app/assets/img/logo-256.png "$PKG_DIR/usr/share/pixmaps/org.quicksender.quicksender_app.png"
           cp -a app/build/linux/x64/release/bundle/* "$PKG_DIR/usr/share/quick_sender_app/"
           ln -s /usr/share/quick_sender_app/quick_sender_app "$PKG_DIR/usr/bin/quick_sender_app"
-          cat > "$PKG_DIR/usr/share/applications/org.quicksender.quicksender_app.desktop" <<EOF
-[Desktop Entry]
-Name=Quick Sender
-GenericName=An open source cross-platform alternative to AirDrop
-Exec=/usr/bin/quick_sender_app %U
-Icon=org.quicksender.quicksender_app
-Terminal=false
-Type=Application
-Categories=GTK;FileTransfer;Utility;
-Keywords=Sharing;LAN;Files;
-StartupNotify=true
-StartupWMClass=org.quicksender.quicksender_app
-EOF
+          {
+            echo "[Desktop Entry]"
+            echo "Name=Quick Sender"
+            echo "GenericName=An open source cross-platform alternative to AirDrop"
+            echo "Exec=/usr/bin/quick_sender_app %U"
+            echo "Icon=org.quicksender.quicksender_app"
+            echo "Terminal=false"
+            echo "Type=Application"
+            echo "Categories=GTK;FileTransfer;Utility;"
+            echo "Keywords=Sharing;LAN;Files;"
+            echo "StartupNotify=true"
+            echo "StartupWMClass=org.quicksender.quicksender_app"
+          } > "$PKG_DIR/usr/share/applications/org.quicksender.quicksender_app.desktop"
           INSTALLED_KB=$(du -sk "$PKG_DIR/usr" | cut -f1)
-          cat > "$PKG_DIR/DEBIAN/control" <<EOF
-Package: quick-sender
-Version: ${V}
-Section: x11
-Priority: optional
-Architecture: amd64
-Installed-Size: $INSTALLED_KB
-Maintainer: Quick Sender <support@quicksender.app>
-Depends: libc6 (>= 2.34), libayatana-appindicator3-1, libegl1, libgles2, xdg-user-dirs, libgtk-3-0
-Description: Quick Sender - Share files with nearby devices over local network
- An open source cross-platform alternative to AirDrop.
-EOF
-          cat > "$PKG_DIR/DEBIAN/postinst" <<EOF
-#!/bin/sh
-set -e
-command -v gtk-update-icon-cache >/dev/null 2>&1 && gtk-update-icon-cache -f -t /usr/share/icons/hicolor || true
-command -v update-desktop-database >/dev/null 2>&1 && update-desktop-database -q /usr/share/applications || true
-EOF
+          {
+            echo "Package: quick-sender"
+            echo "Version: ${V}"
+            echo "Section: x11"
+            echo "Priority: optional"
+            echo "Architecture: amd64"
+            echo "Installed-Size: $INSTALLED_KB"
+            echo "Maintainer: Quick Sender <support@quicksender.app>"
+            echo "Depends: libc6 (>= 2.34), libayatana-appindicator3-1, libegl1, libgles2, xdg-user-dirs, libgtk-3-0"
+            echo "Description: Quick Sender - Share files with nearby devices over local network"
+            echo " An open source cross-platform alternative to AirDrop."
+          } > "$PKG_DIR/DEBIAN/control"
+          {
+            echo "#!/bin/sh"
+            echo "set -e"
+            echo "command -v gtk-update-icon-cache >/dev/null 2>&1 && gtk-update-icon-cache -f -t /usr/share/icons/hicolor || true"
+            echo "command -v update-desktop-database >/dev/null 2>&1 && update-desktop-database -q /usr/share/applications || true"
+          } > "$PKG_DIR/DEBIAN/postinst"
           chmod 0755 "$PKG_DIR/DEBIAN/postinst"
           dpkg-deb --build --root-owner-group "$PKG_DIR" "out/QuickSender-${V}-linux-x64.deb"
       - uses: actions/upload-artifact@v6
