@@ -43,6 +43,10 @@ jobs:
     needs: version
     runs-on: ubuntu-22.04
     steps:
+      - name: Free disk space on runner
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android/sdk/ndk/26* /usr/local/lib/android/sdk/ndk/27* /opt/ghc /usr/local/share/boost /opt/hostedtoolcache/CodeQL || true
+          df -h
       - uses: actions/checkout@v6
       - name: Remove proprietary dependencies
         run: sh support/scripts/remove_proprietary_dependencies.sh
