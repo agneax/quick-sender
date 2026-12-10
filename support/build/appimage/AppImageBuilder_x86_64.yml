@@ -11,7 +11,7 @@ AppDir:
     id: org.quicksender.quicksender_app
     name: Quick Sender
     icon: quick_sender
-    version: 1.19.0
+    version: 1.0.0
     exec: quick_sender_app
     exec_args: $@
   apt:
