@@ -52,13 +52,27 @@ class _AddressInputDialogState extends State<AddressInputDialog> with Refena {
     if (candidate != null) {
       candidates = [candidate];
     } else if (_mode == _InputMode.ip) {
+      if (input.isEmpty) {
+        setState(() => _error = 'Please enter an IP address.');
+        return;
+      }
       candidates = [input];
     } else {
+      if (input.isEmpty) {
+        setState(() => _error = 'Please enter a device ID.');
+        return;
+      }
       candidates = localIps.map((ip) => '${ip.ipPrefix}.$input').toList();
+    }
+
+    if (candidates.isEmpty) {
+      setState(() => _error = 'No local network interface found. Use IP mode instead.');
+      return;
     }
 
     setState(() {
       _fetching = true;
+      _error = null;
     });
 
     final https = ref.read(settingsProvider).https;
@@ -83,18 +97,37 @@ class _AddressInputDialogState extends State<AddressInputDialog> with Refena {
                   payload: payload,
                 );
 
-            foundDevice = response.body.toDevice(ip, port, https);
-            deviceCompleter.complete();
+            foundDevice ??= response.body.toDevice(ip, port, https);
+            if (!deviceCompleter.isCompleted) {
+              deviceCompleter.complete();
+            }
           } catch (e) {
+            if (https) {
+              // Fallback to HTTP in case the target device has encryption turned off
+              try {
+                final response = await ref
+                    .read(httpProvider)
+                    .discovery
+                    .register(
+                      protocol: ProtocolType.http,
+                      ip: ip,
+                      port: port,
+                      payload: payload,
+                    );
+                foundDevice ??= response.body.toDevice(ip, port, false);
+                if (!deviceCompleter.isCompleted) {
+                  deviceCompleter.complete();
+                }
+                return;
+              } catch (_) {}
+            }
             error = e.toString();
             rethrow;
           }
         }(),
     ];
 
-    // Wait until,
-    // - a device is found
-    // - all candidates are checked
+    // Wait until either a device is found or all candidates are checked
     try {
       await Future.any([
         deviceCompleter.future,
@@ -112,7 +145,7 @@ class _AddressInputDialogState extends State<AddressInputDialog> with Refena {
     } else {
       setState(() {
         _fetching = false;
-        _error = error;
+        _error = error ?? 'Device not reachable on port $port.';
       });
     }
   }

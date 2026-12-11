@@ -13,6 +13,7 @@ import 'package:quick_sender_app/util/alias_generator.dart';
 import 'package:quick_sender_app/util/i18n.dart';
 import 'package:quick_sender_app/util/native/pick_directory_path.dart';
 import 'package:quick_sender_app/util/native/platform_check.dart';
+import 'package:quick_sender_app/util/ui/snackbar.dart';
 import 'package:quick_sender_app/widget/custom_dropdown_button.dart';
 import 'package:quick_sender_app/widget/dialogs/pin_dialog.dart';
 import 'package:quick_sender_app/widget/quick_sender_ui.dart';
@@ -300,8 +301,14 @@ class SettingsTab extends StatelessWidget {
       ),
     );
     if (result != null && result.isNotEmpty) {
-      await ref.notifier(settingsProvider).setAlias(result);
-      await ref.notifier(serverProvider).restartServerFromSettings();
+      try {
+        await ref.notifier(settingsProvider).setAlias(result);
+        await ref.notifier(serverProvider).restartServerFromSettings();
+      } catch (e) {
+        if (context.mounted) {
+          context.showSnackBar('Failed to update alias: $e');
+        }
+      }
     }
   }
 
@@ -335,8 +342,14 @@ class SettingsTab extends StatelessWidget {
       ),
     );
     if (result != null) {
-      await ref.notifier(settingsProvider).setPort(result);
-      await ref.notifier(serverProvider).restartServerFromSettings();
+      try {
+        await ref.notifier(settingsProvider).setPort(result);
+        await ref.notifier(serverProvider).restartServerFromSettings();
+      } catch (e) {
+        if (context.mounted) {
+          context.showSnackBar('Failed to restart server on port $result: $e');
+        }
+      }
     }
   }
 }

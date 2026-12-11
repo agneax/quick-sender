@@ -10,6 +10,7 @@ import 'package:quick_sender_app/provider/receive_history_provider.dart';
 import 'package:quick_sender_app/provider/settings_provider.dart';
 import 'package:quick_sender_app/util/ip_helper.dart';
 import 'package:quick_sender_app/util/native/open_file.dart';
+import 'package:quick_sender_app/util/ui/snackbar.dart';
 import 'package:quick_sender_app/widget/quick_sender_ui.dart';
 import 'package:quick_sender_isolates/util/file_size_helper.dart';
 import 'package:refena_flutter/refena_flutter.dart';
@@ -258,7 +259,13 @@ class _HistoryRow extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       onTap: entry.path != null
           ? () async {
-              await openFile(context, entry.fileType, entry.path!);
+              try {
+                await openFile(context, entry.fileType, entry.path!);
+              } catch (e) {
+                if (context.mounted) {
+                  context.showSnackBar('Could not open file: $e');
+                }
+              }
             }
           : null,
       child: Row(

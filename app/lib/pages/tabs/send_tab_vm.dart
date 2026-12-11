@@ -1,5 +1,6 @@
 import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
+import 'package:logging/logging.dart';
 import 'package:quick_sender_app/model/cross_file.dart';
 import 'package:quick_sender_app/model/persistence/favorite_device.dart';
 import 'package:quick_sender_app/model/send_mode.dart';
@@ -14,6 +15,7 @@ import 'package:quick_sender_app/provider/network/scan_facade.dart';
 import 'package:quick_sender_app/provider/network/send_provider.dart';
 import 'package:quick_sender_app/provider/selection/selected_sending_files_provider.dart';
 import 'package:quick_sender_app/provider/settings_provider.dart';
+import 'package:quick_sender_app/util/ui/snackbar.dart';
 import 'package:quick_sender_app/widget/dialogs/add_file_dialog.dart';
 import 'package:quick_sender_app/widget/dialogs/address_input_dialog.dart';
 import 'package:quick_sender_app/widget/dialogs/favorite_dialog.dart';
@@ -22,12 +24,15 @@ import 'package:quick_sender_isolates/model/session_status.dart';
 import 'package:refena_flutter/refena_flutter.dart';
 import 'package:routerino/routerino.dart';
 
+final _logger = Logger('SendTabVm');
+
 class SendTabVm {
   final SendMode sendMode;
   final List<CrossFile> selectedFiles;
   final List<String> localIps;
   final Iterable<Device> nearbyDevices;
   final List<FavoriteDevice> favoriteDevices;
+  final bool isScanning;
   final Future<void> Function(BuildContext context) onTapAddress;
   final Future<void> Function(BuildContext context) onTapFavorite;
   final Future<void> Function(BuildContext context, SendMode mode) onTapSendMode;
@@ -40,6 +45,7 @@ class SendTabVm {
     required this.localIps,
     required this.nearbyDevices,
     required this.favoriteDevices,
+    required this.isScanning,
     required this.onTapAddress,
     required this.onTapFavorite,
     required this.onTapSendMode,
@@ -52,8 +58,39 @@ final sendTabVmProvider = ViewProvider((ref) {
   final sendMode = ref.watch(settingsProvider.select((s) => s.sendMode));
   final selectedFiles = ref.watch(selectedSendingFilesProvider);
   final localIps = ref.watch(localIpProvider).localIps;
-  final nearbyDevices = ref.watch(nearbyDevicesProvider).allDevices.values;
+  final nearbyState = ref.watch(nearbyDevicesProvider);
+  final nearbyDevices = nearbyState.allDevices.values;
+  final isScanning = nearbyState.runningFavoriteScan || nearbyState.runningIps.isNotEmpty;
   final favoriteDevices = ref.watch(favoritesProvider);
+
+  Future<List<CrossFile>> ensureFilesSelected(BuildContext context) async {
+    var files = ref.read(selectedSendingFilesProvider);
+    if (files.isEmpty) {
+      await AddFileDialog.open(
+        context: context,
+        options: pickerOptions,
+      );
+      files = ref.read(selectedSendingFilesProvider);
+    }
+    return files;
+  }
+
+  Future<void> safeStartSession(BuildContext context, Device target, List<CrossFile> files, {required bool background}) async {
+    try {
+      await ref
+          .notifier(sendProvider)
+          .startSession(
+            target: target,
+            files: files,
+            background: background,
+          );
+    } catch (e, st) {
+      _logger.warning('Failed to start send session to ${target.alias} (${target.ip})', e, st);
+      if (context.mounted) {
+        context.showSnackBar('Could not connect to ${target.alias}: $e');
+      }
+    }
+  }
 
   return SendTabVm(
     sendMode: sendMode,
@@ -61,17 +98,9 @@ final sendTabVmProvider = ViewProvider((ref) {
     localIps: localIps,
     nearbyDevices: nearbyDevices,
     favoriteDevices: favoriteDevices,
+    isScanning: isScanning,
     onTapAddress: (context) async {
-      var files = ref.read(selectedSendingFilesProvider);
-      if (files.isEmpty) {
-        await AddFileDialog.open(
-          context: context,
-          options: pickerOptions,
-        );
-      }
-
-      files = ref.read(selectedSendingFilesProvider);
-
+      final files = await ensureFilesSelected(context);
       if (files.isEmpty || !context.mounted) {
         return;
       }
@@ -80,13 +109,7 @@ final sendTabVmProvider = ViewProvider((ref) {
         builder: (_) => const AddressInputDialog(),
       );
       if (device != null && context.mounted) {
-        await ref
-            .notifier(sendProvider)
-            .startSession(
-              target: device,
-              files: files,
-              background: false,
-            );
+        await safeStartSession(context, device, files, background: false);
       }
     },
     onTapFavorite: (context) async {
@@ -95,41 +118,16 @@ final sendTabVmProvider = ViewProvider((ref) {
         builder: (_) => const FavoritesDialog(),
       );
       if (device != null && context.mounted) {
-        var files = ref.read(selectedSendingFilesProvider);
-        if (files.isEmpty) {
-          await AddFileDialog.open(
-            context: context,
-            options: pickerOptions,
-          );
-        }
-
-        files = ref.read(selectedSendingFilesProvider);
-
-        if (files.isEmpty) {
+        final files = await ensureFilesSelected(context);
+        if (files.isEmpty || !context.mounted) {
           return;
         }
-
-        await ref
-            .notifier(sendProvider)
-            .startSession(
-              target: device,
-              files: files,
-              background: false,
-            );
+        await safeStartSession(context, device, files, background: false);
       }
     },
     onTapSendMode: (context, mode) async {
       if (mode == SendMode.link) {
-        var files = ref.read(selectedSendingFilesProvider);
-        if (files.isEmpty) {
-          await AddFileDialog.open(
-            context: context,
-            options: pickerOptions,
-          );
-        }
-
-        files = ref.read(selectedSendingFilesProvider);
-
+        final files = await ensureFilesSelected(context);
         if (files.isEmpty || !context.mounted) {
           return;
         }
@@ -143,27 +141,11 @@ final sendTabVmProvider = ViewProvider((ref) {
       }
     },
     onTapDevice: (context, device) async {
-      var files = selectedFiles;
-      if (files.isEmpty) {
-        await AddFileDialog.open(
-          context: context,
-          options: pickerOptions,
-        );
-      }
-
-      files = ref.read(selectedSendingFilesProvider);
-
-      if (files.isEmpty) {
+      final files = await ensureFilesSelected(context);
+      if (files.isEmpty || !context.mounted) {
         return;
       }
-
-      await ref
-          .notifier(sendProvider)
-          .startSession(
-            target: device,
-            files: files,
-            background: false,
-          );
+      await safeStartSession(context, device, files, background: false);
     },
     onTapDeviceMultiSend: (context, device) async {
       final session = ref.read(sendProvider).values.firstWhereOrNull((s) => s.target.ip == device.ip);
@@ -174,9 +156,6 @@ final sendTabVmProvider = ViewProvider((ref) {
             () => SendPage(showAppBar: true, closeSessionOnClose: false, sessionId: session.sessionId),
             transition: RouterinoTransition.fade(),
           );
-          // Only restore background mode if the user actually backed out.
-          // When the receiver accepts, the provider replaces this page with the ProgressPage,
-          // which also resolves this future; the ProgressPage then owns the background flag.
           if (ref.read(sendProvider)[session.sessionId]?.status == SessionStatus.waiting) {
             ref.notifier(sendProvider).setBackground(session.sessionId, true);
           }
@@ -189,33 +168,16 @@ final sendTabVmProvider = ViewProvider((ref) {
         }
       }
 
-      var files = ref.read(selectedSendingFilesProvider);
-
-      if (files.isEmpty) {
-        await AddFileDialog.open(
-          context: context,
-          options: pickerOptions,
-        );
-      }
-
-      files = ref.read(selectedSendingFilesProvider);
-
-      if (files.isEmpty) {
+      final files = await ensureFilesSelected(context);
+      if (files.isEmpty || !context.mounted) {
         return;
       }
 
       if (session != null) {
-        // close old session
         ref.notifier(sendProvider).closeSession(session.sessionId);
       }
 
-      await ref
-          .notifier(sendProvider)
-          .startSession(
-            target: device,
-            files: files,
-            background: true,
-          );
+      await safeStartSession(context, device, files, background: true);
     },
   );
 });
@@ -227,9 +189,13 @@ class SendTabInitAction extends AsyncGlobalAction {
 
   @override
   Future<void> reduce() async {
-    final devices = ref.read(nearbyDevicesProvider).devices;
-    if (devices.isEmpty) {
-      await dispatchAsync(StartSmartScan());
+    try {
+      final devices = ref.read(nearbyDevicesProvider).devices;
+      if (devices.isEmpty) {
+        await dispatchAsync(StartSmartScan());
+      }
+    } catch (e, st) {
+      _logger.warning('Initial scan failed', e, st);
     }
   }
 }

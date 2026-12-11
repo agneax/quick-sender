@@ -6,19 +6,25 @@ import 'package:quick_sender_app/provider/network/nearby_devices_provider.dart';
 import 'package:quick_sender_app/provider/settings_provider.dart';
 import 'package:refena_flutter/refena_flutter.dart';
 
-/// Discovers devices in stages, cheapest first: multicast announcement and
-/// favorite probes right away, http-based discovery on the subnets only when
-/// nothing was confirmed within 1 second.
+/// Discovers devices in stages, cheapest first:
+/// 1. Refreshes local network interfaces if none are cached yet.
+/// 2. Sends multicast announcement and probes favorite devices immediately.
+/// 3. Falls back to HTTP subnet scanning if no devices were found within [grace].
 class StartSmartScan extends AsyncGlobalAction {
-  /// Maximum number of interfaces to scan.
-  /// If there are more interfaces, the first ones will be used or the user needs to select one.
-  static const maxInterfaces = 3;
+  /// Maximum number of interfaces to scan (5 handles VPN/Docker adapters alongside Wi-Fi/Ethernet).
+  static const maxInterfaces = 5;
 
   @override
   Future<void> reduce() async {
+    var localIps = ref.read(localIpProvider).localIps;
+    if (localIps.isEmpty) {
+      await ref.redux(localIpProvider).dispatchAsync(FetchLocalIpAction());
+      localIps = ref.read(localIpProvider).localIps;
+    }
+
     final favorites = ref.read(favoritesProvider);
     final settings = ref.read(settingsProvider);
-    final networkInterfaces = ref.read(localIpProvider).localIps.take(maxInterfaces).toList();
+    final networkInterfaces = localIps.take(maxInterfaces).toList();
 
     await ref
         .redux(nearbyDevicesProvider)
@@ -28,9 +34,14 @@ class StartSmartScan extends AsyncGlobalAction {
             interfaces: networkInterfaces,
             port: settings.port,
             https: settings.https,
-            grace: const Duration(seconds: 1),
+            grace: const Duration(milliseconds: 800),
           ),
         );
+
+    // If multicast/favorites yielded zero devices and we have interfaces, run a direct subnet scan fallback.
+    if (ref.read(nearbyDevicesProvider).devices.isEmpty && networkInterfaces.isNotEmpty) {
+      await dispatchAsync(StartLegacySubnetScan(subnets: networkInterfaces.take(2).toList()));
+    }
   }
 }
 

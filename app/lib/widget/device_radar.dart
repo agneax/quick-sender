@@ -23,6 +23,7 @@ class RadarDeviceEntry {
 class DeviceRadar extends StatefulWidget {
   final List<RadarDeviceEntry> devices;
   final bool animations;
+  final bool isScanning;
   final VoidCallback onScan;
   final ValueChanged<Device> onTapDevice;
   final ValueChanged<Device> onToggleFavorite;
@@ -31,6 +32,7 @@ class DeviceRadar extends StatefulWidget {
   const DeviceRadar({
     required this.devices,
     required this.animations,
+    this.isScanning = false,
     required this.onScan,
     required this.onTapDevice,
     required this.onToggleFavorite,
@@ -123,20 +125,46 @@ class _DeviceRadarState extends State<DeviceRadar> with SingleTickerProviderStat
                         gradient: p.gradient,
                         boxShadow: [
                           BoxShadow(
-                            color: p.accentA.withValues(alpha: 0.4),
-                            blurRadius: 24,
+                            color: p.accentA.withValues(alpha: widget.isScanning ? 0.55 : 0.4),
+                            blurRadius: widget.isScanning ? 28 : 24,
                             offset: const Offset(0, 8),
                           ),
                         ],
                       ),
-                      child: const Icon(
-                        Icons.refresh_rounded,
-                        color: Colors.white,
-                        size: 26,
-                      ),
+                      child: widget.isScanning && widget.animations
+                          ? AnimatedBuilder(
+                              animation: _controller,
+                              builder: (_, child) => Transform.rotate(
+                                angle: _controller.value * 2 * math.pi,
+                                child: child,
+                              ),
+                              child: const Icon(Icons.sync_rounded, color: Colors.white, size: 26),
+                            )
+                          : Icon(
+                              widget.isScanning ? Icons.sync_rounded : Icons.refresh_rounded,
+                              color: Colors.white,
+                              size: 26,
+                            ),
                     ),
                   ),
                 ),
+
+                if (widget.devices.isEmpty)
+                  Positioned(
+                    bottom: 18,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+                      decoration: BoxDecoration(
+                        color: p.card.withValues(alpha: 0.9),
+                        borderRadius: BorderRadius.circular(99),
+                        border: Border.all(color: p.line),
+                      ),
+                      child: Text(
+                        widget.isScanning ? 'Searching nearby devices…' : 'Tap center to scan nearby',
+                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: p.muted),
+                      ),
+                    ),
+                  ),
 
                 // Radially placed discovered devices
                 for (int i = 0; i < widget.devices.length; i++)

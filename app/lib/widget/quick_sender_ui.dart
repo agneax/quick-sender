@@ -6,6 +6,7 @@ import 'package:quick_sender_app/provider/animation_provider.dart';
 import 'package:quick_sender_app/provider/local_ip_provider.dart';
 import 'package:quick_sender_app/provider/network/server/server_provider.dart';
 import 'package:quick_sender_app/provider/settings_provider.dart';
+import 'package:quick_sender_app/util/ui/snackbar.dart';
 import 'package:refena_flutter/refena_flutter.dart';
 
 /// 30x30 rounded gradient badge with swap arrows, matching `.logo b` in the Quick Sender design.
@@ -483,6 +484,10 @@ class _ConnectionChecksCardState extends State<ConnectionChecksCard> {
         for (final c in bad) {
           await c.onFix();
         }
+      } catch (e) {
+        if (context.mounted) {
+          context.showSnackBar('Fix failed: $e');
+        }
       } finally {
         if (mounted) setState(() => _busy = false);
       }
@@ -611,6 +616,10 @@ class _ConnectionChecksCardState extends State<ConnectionChecksCard> {
                                   setState(() => _busy = true);
                                   try {
                                     await c.onFix();
+                                  } catch (e) {
+                                    if (context.mounted) {
+                                      context.showSnackBar('Could not fix ${c.title}: $e');
+                                    }
                                   } finally {
                                     if (mounted) setState(() => _busy = false);
                                   }

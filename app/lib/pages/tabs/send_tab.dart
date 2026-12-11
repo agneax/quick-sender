@@ -17,6 +17,7 @@ import 'package:quick_sender_app/provider/selection/selected_sending_files_provi
 import 'package:quick_sender_app/util/favorites.dart';
 import 'package:quick_sender_app/util/native/file_picker.dart';
 import 'package:quick_sender_app/util/native/platform_check.dart';
+import 'package:quick_sender_app/util/ui/snackbar.dart';
 import 'package:quick_sender_app/widget/device_radar.dart';
 import 'package:quick_sender_app/widget/quick_sender_ui.dart';
 import 'package:quick_sender_isolates/model/session_status.dart';
@@ -88,12 +89,20 @@ class SendTab extends StatelessWidget {
                         Expanded(
                           child: _PickerButton(
                             option: pickerOptions[i],
-                            onTap: () async => ref.global.dispatchAsync(
-                              PickFileAction(
-                                option: pickerOptions[i],
-                                context: context,
-                              ),
-                            ),
+                            onTap: () async {
+                              try {
+                                await ref.global.dispatchAsync(
+                                  PickFileAction(
+                                    option: pickerOptions[i],
+                                    context: context,
+                                  ),
+                                );
+                              } catch (e) {
+                                if (context.mounted) {
+                                  context.showSnackBar('Could not pick item: $e');
+                                }
+                              }
+                            },
                           ),
                         ),
                       ],
@@ -134,9 +143,16 @@ class SendTab extends StatelessWidget {
                   DeviceRadar(
                     devices: radarEntries,
                     animations: animations,
+                    isScanning: vm.isScanning,
                     onScan: () async {
-                      ref.redux(nearbyDevicesProvider).dispatch(ClearFoundDevicesAction());
-                      await context.global.dispatchAsync(StartSmartScan());
+                      try {
+                        ref.redux(nearbyDevicesProvider).dispatch(ClearFoundDevicesAction());
+                        await context.global.dispatchAsync(StartSmartScan());
+                      } catch (e) {
+                        if (context.mounted) {
+                          context.showSnackBar('Scan failed: $e');
+                        }
+                      }
                     },
                     onTapDevice: (device) async {
                       if (vm.sendMode == SendMode.multiple) {
