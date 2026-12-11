@@ -1,7 +1,7 @@
 import 'package:collection/collection.dart';
 import 'package:dart_mappable/dart_mappable.dart';
-import 'package:quick_sender_isolates/model/file_type.dart';
 import 'package:mime/mime.dart';
+import 'package:quick_sender_isolates/model/file_type.dart';
 
 part 'file_dto.mapper.dart';
 

@@ -1,4 +1,5 @@
 import 'package:flutter_rust_bridge/flutter_rust_bridge.dart' show AnyhowException;
+import 'package:mime/mime.dart';
 import 'package:quick_sender_isolates/constants.dart';
 import 'package:quick_sender_isolates/model/device.dart';
 import 'package:quick_sender_isolates/model/discovery_event.dart';
@@ -9,7 +10,6 @@ import 'package:quick_sender_isolates/rust/api/http.dart' as rust_http;
 import 'package:quick_sender_isolates/rust/api/model.dart' as rust_model;
 import 'package:quick_sender_isolates/rust/api/server.dart' as rust_server;
 import 'package:quick_sender_isolates/src/isolate/child/sync_provider.dart';
-import 'package:mime/mime.dart';
 
 extension ProtocolTypeExt on ProtocolType {
   rust_model.ProtocolType toRust() {

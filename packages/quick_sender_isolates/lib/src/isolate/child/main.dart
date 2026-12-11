@@ -1,10 +1,10 @@
 import 'dart:async';
 
+import 'package:logging/logging.dart';
 import 'package:quick_sender_isolates/src/isolate/child/sync_provider.dart';
 import 'package:quick_sender_isolates/src/isolate/dto/send_to_isolate_data.dart';
 import 'package:quick_sender_isolates/util/logger.dart';
 import 'package:quick_sender_isolates/util/rust_init.dart';
-import 'package:logging/logging.dart';
 import 'package:refena_flutter/refena_flutter.dart';
 
 final _logger = Logger('ChildIsolateMain');

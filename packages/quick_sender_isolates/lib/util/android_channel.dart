@@ -1,8 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/services.dart';
-import 'package:quick_sender_isolates/util/content_uri_helper.dart';
 import 'package:logging/logging.dart';
+import 'package:quick_sender_isolates/util/content_uri_helper.dart';
 
 const _methodChannel = MethodChannel('org.quicksender.quicksender_app/quicksender');
 final _logger = Logger('AndroidSaf');

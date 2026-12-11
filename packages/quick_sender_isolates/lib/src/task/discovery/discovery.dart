@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:logging/logging.dart';
 import 'package:quick_sender_isolates/constants.dart';
 import 'package:quick_sender_isolates/model/device.dart';
 import 'package:quick_sender_isolates/model/discovery_event.dart';
@@ -7,7 +8,6 @@ import 'package:quick_sender_isolates/rust/api/discovery.dart';
 import 'package:quick_sender_isolates/rust/api/model.dart' as rust_model;
 import 'package:quick_sender_isolates/src/isolate/child/sync_provider.dart';
 import 'package:quick_sender_isolates/util/rust.dart';
-import 'package:logging/logging.dart';
 import 'package:refena_flutter/refena_flutter.dart';
 
 final _logger = Logger('Discovery');

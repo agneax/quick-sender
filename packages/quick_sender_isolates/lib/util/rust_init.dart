@@ -1,8 +1,8 @@
 import 'dart:io';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
-import 'package:quick_sender_isolates/rust/frb_generated.dart';
 import 'package:path/path.dart' as p;
+import 'package:quick_sender_isolates/rust/frb_generated.dart';
 
 Future<void> initRustLib() async {
   final config = RustLib.kDefaultExternalLibraryLoaderConfig;

@@ -1,7 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_foreground_task/flutter_foreground_task.dart';
-import 'package:quick_sender_isolates/util/future_queue.dart';
 import 'package:logging/logging.dart';
+import 'package:quick_sender_isolates/util/future_queue.dart';
 
 final _logger = Logger('ForegroundService');
 

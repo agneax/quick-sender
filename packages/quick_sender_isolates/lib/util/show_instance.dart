@@ -1,9 +1,9 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:logging/logging.dart';
 import 'package:quick_sender_isolates/api_route_builder.dart';
 import 'package:quick_sender_isolates/model/stored_security_context.dart';
-import 'package:logging/logging.dart';
 
 final _logger = Logger('ShowInstance');
 

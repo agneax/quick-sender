@@ -1,11 +1,11 @@
 import 'package:dart_mappable/dart_mappable.dart';
+import 'package:logging/logging.dart';
 import 'package:quick_sender_isolates/src/isolate/child/discovery_isolate.dart';
 import 'package:quick_sender_isolates/src/isolate/child/main.dart';
 import 'package:quick_sender_isolates/src/isolate/child/server_isolate.dart';
 import 'package:quick_sender_isolates/src/isolate/child/sync_provider.dart';
 import 'package:quick_sender_isolates/src/isolate/child/upload_isolate.dart';
 import 'package:quick_sender_isolates/src/isolate/dto/send_to_isolate_data.dart';
-import 'package:logging/logging.dart';
 import 'package:refena_flutter/refena_flutter.dart';
 import 'package:typed_isolates/typed_isolates.dart';
 
