@@ -137,3 +137,9 @@ cd app && flutter analyze && flutter test
 ## Contributing
 
 Contributions and bug fixes are welcome! See [CONTRIBUTING.md](CONTRIBUTING.md) to get started.
+
+---
+
+## License
+
+Licensed under the [Apache License 2.0](LICENSE). Copyright 2026 AgneaX (Quick Sender).

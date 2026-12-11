@@ -154,8 +154,8 @@ jobs:
           CLI_COPYRIGHT=$(grep -o 'Copyright (C) [^"]*' cli/build.rs)
           MACOS_COPYRIGHT=$(sed -n 's/^PRODUCT_COPYRIGHT = //p' app/macos/Runner/Configs/AppInfo.xcconfig | sed 's/©/(C)/')
           APP_YEAR=$(echo "$APP_COPYRIGHT" | grep -o '[0-9]\{4\}' | tail -1)
-          ROOT_LICENSE_YEAR=$(grep -o 'Copyright [0-9][0-9-]* Tien Do Nam' LICENSE | grep -o '[0-9]\{4\}' | tail -1)
-          TYPED_LICENSE_YEAR=$(grep -o 'Copyright [0-9][0-9-]* Tien Do Nam' packages/typed_isolates/LICENSE | grep -o '[0-9]\{4\}' | tail -1)
+          ROOT_LICENSE_YEAR=$(grep -o 'Copyright [0-9][0-9-]* AgneaX' LICENSE | grep -o '[0-9]\{4\}' | tail -1)
+          TYPED_LICENSE_YEAR=$(grep -o 'Copyright [0-9][0-9-]* AgneaX' packages/typed_isolates/LICENSE | grep -o '[0-9]\{4\}' | tail -1)
           echo "App copyright is:                   $APP_COPYRIGHT"
           echo "CLI copyright is:                   $CLI_COPYRIGHT"
           echo "macOS copyright is:                 $MACOS_COPYRIGHT"

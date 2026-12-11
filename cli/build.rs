@@ -5,10 +5,10 @@ fn main() {
         let mut res = winresource::WindowsResource::new();
         res.set("ProductName", "Quick Sender");
         res.set("FileDescription", "Quick Sender CLI");
-        res.set("CompanyName", "Tien Do Nam");
+        res.set("CompanyName", "AgneaX");
         res.set("OriginalFilename", "quick_sender-cli.exe");
         res.set("InternalName", "quick_sender-cli");
-        res.set("LegalCopyright", "Copyright (C) 2022-2026 Tien Do Nam");
+        res.set("LegalCopyright", "Copyright (C) 2026 AgneaX");
         // FileVersion/ProductVersion are derived from CARGO_PKG_VERSION automatically.
         res.compile().expect("failed to compile Windows resources");
     }
