@@ -62,7 +62,7 @@ jobs:
         uses: azure/trusted-signing-action@v2
         with:
           endpoint: https://neu.codesigning.azure.net/
-          trusted-signing-account-name: tienisto
+          trusted-signing-account-name: agneax
           certificate-profile-name: quick_sender
           files-folder: ${{ github.workspace }}\app\windows
           files-folder-filter: msix
@@ -88,7 +88,7 @@ jobs:
         uses: azure/trusted-signing-action@v2
         with:
           endpoint: https://neu.codesigning.azure.net/
-          trusted-signing-account-name: tienisto
+          trusted-signing-account-name: agneax
           certificate-profile-name: quick_sender
           files-folder: ${{ github.workspace }}\app\build\windows\x64\runner\Release
           files-folder-filter: exe,dll
@@ -117,7 +117,7 @@ jobs:
           Set-Content "$dir\metadata.json" -Encoding ascii -Value @"
           {
             "Endpoint": "https://neu.codesigning.azure.net/",
-            "CodeSigningAccountName": "tienisto",
+            "CodeSigningAccountName": "agneax",
             "CertificateProfileName": "quick_sender"
           }
           "@

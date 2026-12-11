@@ -20,7 +20,7 @@ cp target/x86_64-apple-darwin/release/quick_sender-cli "$X64_NAME/quick_sender-c
 echo
 echo "Signing the CLI..."
 echo
-SIGN_ID="Developer ID Application: Tien Do Nam (3W7H4PYMCV)"
+SIGN_ID="Developer ID Application: AgneaX"
 codesign --force --verbose --options runtime --sign "$SIGN_ID" "$ARM_NAME/quick_sender-cli"
 codesign --force --verbose --options runtime --sign "$SIGN_ID" "$X64_NAME/quick_sender-cli"
 

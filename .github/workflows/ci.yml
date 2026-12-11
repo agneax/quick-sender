@@ -145,7 +145,7 @@ jobs:
 
       # Binaries must carry identical copyright strings (macOS conventionally uses
       # the © symbol, which is normalized for the comparison). License files use the
-      # Apache boilerplate format ("Copyright 2022-2026 Tien Do Nam") and typed_isolates
+      # Apache boilerplate format ("Copyright 2026 AgneaX (Quick Sender)") and typed_isolates
       # has its own start year, so only their end year is compared.
       # The vendored cargokit LICENSE is third-party and deliberately not checked.
       - name: Compare copyright strings

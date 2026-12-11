@@ -9,7 +9,7 @@ void main() {
 
 - feat(cli)!: replace `--file` with the `send` command (@otanim)
 - fix(android, ios): keep file names
-  when saving (@Tienisto)
+  when saving (@agneax)
 - i18n: add Kyrgyz (@nidara-duo)
 
 ## 1.18.1
@@ -30,7 +30,7 @@ Android+iOS only hotfix update.
     expect(feature.text, 'replace `--file` with the `send` command (@otanim)');
     expect((fix.category, fix.breaking), (ChangelogCategory.fix, false));
     expect(fix.scopes, ['android', 'ios']);
-    expect(fix.text, 'keep file names when saving (@Tienisto)');
+    expect(fix.text, 'keep file names when saving (@agneax)');
     expect((i18n.category, i18n.text), (ChangelogCategory.feature, 'add Kyrgyz (@nidara-duo)'));
     expect(i18n.scopes, ['i18n']);
     expect((releases[1].entries.single.category, releases[1].entries.single.text), (ChangelogCategory.other, 'Initial Release'));

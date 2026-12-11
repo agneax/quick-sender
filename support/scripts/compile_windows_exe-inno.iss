@@ -13,7 +13,7 @@
 
 #define MyAppName "Quick Sender"
 #define MyAppVersion "1.0.0"
-#define MyAppPublisher "Tien Do Nam"
+#define MyAppPublisher "AgneaX"
 #define MyAppURL "https://quicksender.app"
 #define MyAppExeName "quick_sender_app.exe"
 #define MyAppMsixHelper "quick_sender_msix_helper.msix"

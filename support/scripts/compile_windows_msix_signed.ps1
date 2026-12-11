@@ -10,7 +10,7 @@ param(
 cd app
 fvm flutter clean
 fvm flutter pub get
-fvm dart run msix:create --certificate-path ../secrets/windows-tienisto.pfx --certificate-password $CERTIFICATE_PASSWORD
+fvm dart run msix:create --certificate-path ../secrets/windows-agneax.pfx --certificate-password $CERTIFICATE_PASSWORD
 
 Move-Item -Path build/windows/x64/runner/Release/quick_sender_app.msix -Destination Quick Sender-XXX-windows-x86-64.msix
 

@@ -106,7 +106,7 @@ class _LinkDonation extends StatelessWidget {
       children: [
         TextButton.icon(
           onPressed: () async {
-            await launchUrl(Uri.parse('https://github.com/sponsors/Tienisto'), mode: LaunchMode.externalApplication);
+            await launchUrl(Uri.parse('https://github.com/sponsors/agneax'), mode: LaunchMode.externalApplication);
           },
           icon: const Icon(Icons.open_in_new),
           label: const Text('Github'),

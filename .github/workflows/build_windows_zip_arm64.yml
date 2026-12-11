@@ -90,7 +90,7 @@ jobs:
         uses: azure/trusted-signing-action@v2
         with:
           endpoint: https://neu.codesigning.azure.net/
-          trusted-signing-account-name: tienisto
+          trusted-signing-account-name: agneax
           certificate-profile-name: quick_sender
           files-folder: ${{ github.workspace }}\app\build\windows\arm64\runner\Release
           files-folder-filter: exe,dll

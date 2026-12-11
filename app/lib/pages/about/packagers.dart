@@ -8,17 +8,17 @@ const _packagers = <String, List<String>>{
   ],
   'Winget': [
     '@sitiom',
-    '@Tienisto',
+    '@agneax',
   ],
   'Scoop': [
     '@sitiom',
   ],
   'Homebrew': [
-    '@Tienisto',
+    '@agneax',
   ],
   'Flathub': [
     '@proletarius101',
-    '@Tienisto',
+    '@agneax',
   ],
   'Nix': [
     '@sikmir',
@@ -32,6 +32,6 @@ const _packagers = <String, List<String>>{
   ],
   'F-Droid': [
     '@linsui',
-    '@Tienisto',
+    '@agneax',
   ],
 };
