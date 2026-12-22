@@ -184,9 +184,9 @@ jobs:
     steps:
       - run: git config --system core.longpaths true
       - uses: actions/checkout@v6
-      - uses: flutter-actions/setup-flutter@v4
+      - uses: subosito/flutter-action@v2
         with:
-          version: ${{ env.FLUTTER_VERSION }}
+          flutter-version: ${{ env.FLUTTER_VERSION }}
           channel: "stable"
       - name: Setup Rust
         run: rustup toolchain install --profile minimal
