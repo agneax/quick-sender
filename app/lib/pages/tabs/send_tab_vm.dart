@@ -125,7 +125,9 @@ final sendTabVmProvider = ViewProvider((ref) {
       if (files.isEmpty || !context.mounted) {
         return;
       }
-      final scanned = await context.push<String?>(() => const QrScanPage());
+      final scanned = await Navigator.of(context).push<String?>(
+        MaterialPageRoute(builder: (_) => const QrScanPage()),
+      );
       if (scanned == null || scanned.trim().isEmpty || !context.mounted) {
         return;
       }
