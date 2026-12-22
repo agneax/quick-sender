@@ -5,10 +5,14 @@ import 'package:quick_sender_app/model/cross_file.dart';
 import 'package:quick_sender_app/model/persistence/favorite_device.dart';
 import 'package:quick_sender_app/model/send_mode.dart';
 import 'package:quick_sender_app/pages/progress_page.dart';
+import 'package:quick_sender_app/pages/qr_scan_page.dart';
 import 'package:quick_sender_app/pages/send_page.dart';
 import 'package:quick_sender_app/pages/tabs/send_tab.dart';
 import 'package:quick_sender_app/pages/web_share_page.dart';
+import 'package:quick_sender_app/provider/device_info_provider.dart';
 import 'package:quick_sender_app/provider/favorites_provider.dart';
+import 'package:quick_sender_app/provider/http_provider.dart';
+import 'package:quick_sender_app/provider/last_devices.provider.dart';
 import 'package:quick_sender_app/provider/local_ip_provider.dart';
 import 'package:quick_sender_app/provider/network/nearby_devices_provider.dart';
 import 'package:quick_sender_app/provider/network/scan_facade.dart';
@@ -21,6 +25,8 @@ import 'package:quick_sender_app/widget/dialogs/address_input_dialog.dart';
 import 'package:quick_sender_app/widget/dialogs/favorite_dialog.dart';
 import 'package:quick_sender_isolates/model/device.dart';
 import 'package:quick_sender_isolates/model/session_status.dart';
+import 'package:quick_sender_isolates/rust/api/model.dart';
+import 'package:quick_sender_isolates/util/rust.dart';
 import 'package:refena_flutter/refena_flutter.dart';
 import 'package:routerino/routerino.dart';
 
@@ -34,6 +40,7 @@ class SendTabVm {
   final List<FavoriteDevice> favoriteDevices;
   final bool isScanning;
   final Future<void> Function(BuildContext context) onTapAddress;
+  final Future<void> Function(BuildContext context) onTapQrScan;
   final Future<void> Function(BuildContext context) onTapFavorite;
   final Future<void> Function(BuildContext context, SendMode mode) onTapSendMode;
   final Future<void> Function(BuildContext context, Device device) onTapDevice;
@@ -47,6 +54,7 @@ class SendTabVm {
     required this.favoriteDevices,
     required this.isScanning,
     required this.onTapAddress,
+    required this.onTapQrScan,
     required this.onTapFavorite,
     required this.onTapSendMode,
     required this.onTapDevice,
@@ -110,6 +118,64 @@ final sendTabVmProvider = ViewProvider((ref) {
       );
       if (device != null && context.mounted) {
         await safeStartSession(context, device, files, background: false);
+      }
+    },
+    onTapQrScan: (context) async {
+      final files = await ensureFilesSelected(context);
+      if (files.isEmpty || !context.mounted) {
+        return;
+      }
+      final scanned = await context.push<String?>(() => const QrScanPage());
+      if (scanned == null || scanned.trim().isEmpty || !context.mounted) {
+        return;
+      }
+
+      final settings = ref.read(settingsProvider);
+      final parsed = _parseQrTarget(scanned, defaultPort: settings.port, defaultHttps: settings.https);
+      if (parsed == null) {
+        context.showSnackBar('Invalid QR code or address: $scanned');
+        return;
+      }
+
+      final payload = ref.read(deviceFullInfoProvider).toRegisterDto();
+      Device? foundDevice;
+      try {
+        final response = await ref
+            .read(httpProvider)
+            .discovery
+            .register(
+              protocol: parsed.https ? ProtocolType.https : ProtocolType.http,
+              ip: parsed.ip,
+              port: parsed.port,
+              payload: payload,
+            );
+        foundDevice = response.body.toDevice(parsed.ip, parsed.port, parsed.https);
+      } catch (e) {
+        if (parsed.https) {
+          try {
+            final response = await ref
+                .read(httpProvider)
+                .discovery
+                .register(
+                  protocol: ProtocolType.http,
+                  ip: parsed.ip,
+                  port: parsed.port,
+                  payload: payload,
+                );
+            foundDevice = response.body.toDevice(parsed.ip, parsed.port, false);
+          } catch (_) {}
+        }
+        if (foundDevice == null) {
+          if (context.mounted) {
+            context.showSnackBar('Could not reach receiver at ${parsed.ip}:${parsed.port}: $e');
+          }
+          return;
+        }
+      }
+
+      ref.redux(lastDevicesProvider).dispatch(AddLastDeviceAction(foundDevice));
+      if (context.mounted) {
+        await safeStartSession(context, foundDevice, files, background: false);
       }
     },
     onTapFavorite: (context) async {
@@ -198,4 +264,37 @@ class SendTabInitAction extends AsyncGlobalAction {
       _logger.warning('Initial scan failed', e, st);
     }
   }
+}
+
+class _QrTarget {
+  final String ip;
+  final int port;
+  final bool https;
+
+  const _QrTarget({
+    required this.ip,
+    required this.port,
+    required this.https,
+  });
+}
+
+_QrTarget? _parseQrTarget(
+  String raw, {
+  required int defaultPort,
+  required bool defaultHttps,
+}) {
+  final trimmed = raw.trim();
+  if (trimmed.isEmpty) {
+    return null;
+  }
+
+  final hasScheme = trimmed.startsWith('http://') || trimmed.startsWith('https://');
+  final uri = Uri.tryParse(hasScheme ? trimmed : 'http://$trimmed');
+  if (uri == null || uri.host.isEmpty) {
+    return null;
+  }
+
+  final port = uri.hasPort ? uri.port : defaultPort;
+  final https = hasScheme ? uri.scheme == 'https' : defaultHttps;
+  return _QrTarget(ip: uri.host, port: port, https: https);
 }

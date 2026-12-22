@@ -234,6 +234,20 @@ class SendTab extends StatelessWidget {
                             side: BorderSide(color: p.line),
                             backgroundColor: p.card,
                             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+                          ),
+                          onPressed: () async => vm.onTapQrScan(context),
+                          icon: Icon(Icons.qr_code_scanner_rounded, size: 18, color: p.accentA),
+                          label: Text(
+                            'Scan QR',
+                            style: TextStyle(color: p.text, fontWeight: FontWeight.w600),
+                          ),
+                        ),
+                        OutlinedButton.icon(
+                          style: OutlinedButton.styleFrom(
+                            side: BorderSide(color: p.line),
+                            backgroundColor: p.card,
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                           ),
                           onPressed: () async => vm.onTapFavorite(context),

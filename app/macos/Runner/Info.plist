@@ -40,6 +40,8 @@
     <!-- Flag to skip question by Appstore -->
     <key>ITSAppUsesNonExemptEncryption</key>
     <false/>
+    <key>NSCameraUsageDescription</key>
+    <string>Quick Sender uses the camera to scan receiver QR codes.</string>
 
 	<key>CFBundleLocalizations</key>
     <array>
