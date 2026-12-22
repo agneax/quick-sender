@@ -222,7 +222,7 @@ jobs:
 
   macos_universal:
     needs: version
-    runs-on: macos-15-intel
+    runs-on: macos-latest
     steps:
       - uses: actions/checkout@v6
       - uses: flutter-actions/setup-flutter@v4

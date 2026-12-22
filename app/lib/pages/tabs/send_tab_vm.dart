@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
 import 'package:logging/logging.dart';
@@ -140,6 +142,7 @@ final sendTabVmProvider = ViewProvider((ref) {
       }
 
       final payload = ref.read(deviceFullInfoProvider).toRegisterDto();
+      const connectTimeout = Duration(seconds: 6);
       Device? foundDevice;
       try {
         final response = await ref
@@ -150,7 +153,8 @@ final sendTabVmProvider = ViewProvider((ref) {
               ip: parsed.ip,
               port: parsed.port,
               payload: payload,
-            );
+            )
+            .timeout(connectTimeout);
         foundDevice = response.body.toDevice(parsed.ip, parsed.port, parsed.https);
       } catch (e) {
         if (parsed.https) {
@@ -163,13 +167,14 @@ final sendTabVmProvider = ViewProvider((ref) {
                   ip: parsed.ip,
                   port: parsed.port,
                   payload: payload,
-                );
+                )
+                .timeout(connectTimeout);
             foundDevice = response.body.toDevice(parsed.ip, parsed.port, false);
           } catch (_) {}
         }
         if (foundDevice == null) {
           if (context.mounted) {
-            context.showSnackBar('Could not reach receiver at ${parsed.ip}:${parsed.port}: $e');
+            context.showSnackBar(_formatConnectionError(e, parsed.ip, parsed.port));
           }
           return;
         }
@@ -299,4 +304,18 @@ _QrTarget? _parseQrTarget(
   final port = uri.hasPort ? uri.port : defaultPort;
   final https = hasScheme ? uri.scheme == 'https' : defaultHttps;
   return _QrTarget(ip: uri.host, port: port, https: https);
+}
+
+String _formatConnectionError(Object error, String ip, int port) {
+  final msg = error.toString().toLowerCase();
+  if (error is TimeoutException || msg.contains('timed out') || msg.contains('os error 110')) {
+    return 'Connection timed out at $ip:$port. Ensure both devices are on the same Wi-Fi/Hotspot and select the 192.168.x.x IP on the receiver.';
+  }
+  if (msg.contains('connection refused') || msg.contains('os error 111') || msg.contains('os error 61')) {
+    return 'Receiver at $ip:$port refused the connection. Make sure Quick Sender is open on the receiver.';
+  }
+  if (msg.contains('unreachable')) {
+    return 'Receiver at $ip:$port is unreachable. Check that both devices are on the same network.';
+  }
+  return 'Could not connect to $ip:$port.';
 }

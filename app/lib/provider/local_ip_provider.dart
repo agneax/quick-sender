@@ -122,16 +122,19 @@ List<String> rankIpAddresses(List<String> nativeResult, String? thirdPartyResult
   }
 }
 
-/// Sorts Ip addresses with first being the most likely primary local address
-/// Currently,
-/// - sorts ending with ".1" last
-/// - primary is always first
+/// Sorts Ip addresses with first being the most likely primary local address.
+/// - Primary (Wi-Fi IP) is always first.
+/// - Private 192.168.x.x (LAN / mobile hotspot) ranks above 10.x / 172.x (often cellular CGNAT / VPN / Docker).
+/// - Within the same subnet tier, addresses ending with ".1" sort lower.
 extension ListIpExt on List<String> {
   List<String> _rankIpAddresses(String? primary) {
-    return sorted((a, b) {
-      int scoreA = a == primary ? 10 : (a.endsWith('.1') ? 0 : 1);
-      int scoreB = b == primary ? 10 : (b.endsWith('.1') ? 0 : 1);
-      return scoreB.compareTo(scoreA);
-    });
+    int score(String ip) {
+      if (ip == primary) return 100;
+      final isDotOne = ip.endsWith('.1');
+      if (ip.startsWith('192.168.')) return isDotOne ? 15 : 20;
+      return isDotOne ? 0 : 5;
+    }
+
+    return sorted((a, b) => score(b).compareTo(score(a)));
   }
 }
