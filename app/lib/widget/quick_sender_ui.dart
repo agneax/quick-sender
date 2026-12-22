@@ -2,12 +2,15 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:quick_sender_app/config/theme.dart';
+import 'package:quick_sender_app/pages/troubleshoot_page.dart';
 import 'package:quick_sender_app/provider/animation_provider.dart';
 import 'package:quick_sender_app/provider/local_ip_provider.dart';
 import 'package:quick_sender_app/provider/network/server/server_provider.dart';
 import 'package:quick_sender_app/provider/settings_provider.dart';
+import 'package:quick_sender_app/util/native/platform_check.dart';
 import 'package:quick_sender_app/util/ui/snackbar.dart';
 import 'package:refena_flutter/refena_flutter.dart';
+import 'package:routerino/routerino.dart';
 
 /// 30x30 rounded gradient badge with swap arrows, matching `.logo b` in the Quick Sender design.
 class QuickSenderLogoBadge extends StatelessWidget {
@@ -486,7 +489,7 @@ class _ConnectionChecksCardState extends State<ConnectionChecksCard> {
         }
       } catch (e) {
         if (context.mounted) {
-          context.showSnackBar('Fix failed: $e');
+          context.showSnackBar(_formatFixError(e, settings.port));
         }
       } finally {
         if (mounted) setState(() => _busy = false);
@@ -618,7 +621,7 @@ class _ConnectionChecksCardState extends State<ConnectionChecksCard> {
                                     await c.onFix();
                                   } catch (e) {
                                     if (context.mounted) {
-                                      context.showSnackBar('Could not fix ${c.title}: $e');
+                                      context.showSnackBar(_formatFixError(e, settings.port));
                                     }
                                   } finally {
                                     if (mounted) setState(() => _busy = false);
@@ -631,11 +634,59 @@ class _ConnectionChecksCardState extends State<ConnectionChecksCard> {
                   ),
                 );
               }),
+            if (_expanded && checkPlatformIsDesktop())
+              Container(
+                decoration: BoxDecoration(
+                  border: Border(top: BorderSide(color: p.line)),
+                ),
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+                child: Row(
+                  children: [
+                    Icon(Icons.security_rounded, size: 18, color: p.muted),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Firewall (TCP & UDP ${settings.port})',
+                            style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: p.text),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            'If another device cannot find or send to this computer, allow port ${settings.port} in your firewall',
+                            style: TextStyle(fontSize: 12, color: p.muted),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    OutlinedButton(
+                      style: OutlinedButton.styleFrom(
+                        side: BorderSide(color: p.line),
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                        minimumSize: const Size(0, 34),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                      ),
+                      onPressed: () async => context.push(() => const TroubleshootPage()),
+                      child: const Text('Troubleshoot', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
+                    ),
+                  ],
+                ),
+              ),
           ],
         ),
       ),
     );
   }
+}
+
+String _formatFixError(Object error, int port) {
+  final msg = error.toString().toLowerCase();
+  if (msg.contains('address already in use') || msg.contains('os error 98') || msg.contains('os error 10048')) {
+    return 'Port $port is already in use by another app or instance. Close it or change the port in Settings.';
+  }
+  return 'Fix failed: $error';
 }
 
 class _CheckItem {

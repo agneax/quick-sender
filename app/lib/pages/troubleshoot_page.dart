@@ -37,8 +37,14 @@ class TroubleshootPage extends StatelessWidget {
                   TargetPlatform.windows: _CommandFixAction(
                     adminPrivileges: true,
                     commands: [
-                      'netsh advfirewall firewall add rule name="Quick Sender" dir=in action=allow protocol=TCP localport=${settings.port}',
-                      'netsh advfirewall firewall add rule name="Quick Sender" dir=in action=allow protocol=UDP localport=${settings.port}',
+                      'netsh advfirewall firewall add rule name="Quick Sender" dir=in action=allow protocol=TCP localport=${settings.port} profile=any',
+                      'netsh advfirewall firewall add rule name="Quick Sender" dir=in action=allow protocol=UDP localport=${settings.port} profile=any',
+                    ],
+                  ),
+                  TargetPlatform.linux: _CommandFixAction(
+                    adminPrivileges: false,
+                    commands: [
+                      'pkexec sh -c "ufw allow ${settings.port}/tcp && ufw allow ${settings.port}/udp"',
                     ],
                   ),
                 },
