@@ -14,6 +14,10 @@ Future<List<NetworkInterface>> getNetworkInterfaces({
   final digestedBlacklist = blacklist?.map(buildRegExpFromIpFilter).toList();
 
   for (final interface in await NetworkInterface.list()) {
+    if (whitelist == null && _isVirtualInterface(interface.name)) {
+      _logger.info('Ignore virtual network interface ${interface.name}');
+      continue;
+    }
     if (isNetworkIgnored(
       networkWhitelist: digestedWhitelist,
       networkBlacklist: digestedBlacklist,
@@ -65,4 +69,15 @@ bool isNetworkIgnored({
     return true;
   }
   return false;
+}
+
+bool _isVirtualInterface(String name) {
+  final lower = name.toLowerCase();
+  return lower.startsWith('docker') ||
+      lower.startsWith('veth') ||
+      lower.startsWith('br-') ||
+      lower.startsWith('virbr') ||
+      lower.startsWith('lxc') ||
+      lower.startsWith('podman') ||
+      lower.startsWith('cni');
 }

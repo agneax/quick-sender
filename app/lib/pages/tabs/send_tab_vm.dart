@@ -309,7 +309,7 @@ _QrTarget? _parseQrTarget(
 String _formatConnectionError(Object error, String ip, int port) {
   final msg = error.toString().toLowerCase();
   if (error is TimeoutException || msg.contains('timed out') || msg.contains('os error 110')) {
-    return 'Connection timed out at $ip:$port. Ensure both devices are on the same Wi-Fi/Hotspot and select the 192.168.x.x IP on the receiver.';
+    return 'Connection timed out at $ip:$port. Ensure both devices are on the same Wi-Fi/Hotspot and port $port is allowed in the receiver\'s firewall.';
   }
   if (msg.contains('connection refused') || msg.contains('os error 111') || msg.contains('os error 61')) {
     return 'Receiver at $ip:$port refused the connection. Make sure Quick Sender is open on the receiver.';
