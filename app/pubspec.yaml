@@ -4,7 +4,7 @@ homepage: https://quicksender.app/
 publish_to: "none"
 resolution: workspace
 
-version: 1.0.3+4
+version: 1.0.4+5
 
 environment:
   flutter: ^3.41.0
@@ -12,7 +12,7 @@ environment:
 
 dependencies:
   collection: ^1.17.2 # allow newer versions, so it can compile with newer Flutter versions
-  connectivity_plus: 7.3.1
+  connectivity_plus: 7.0.0
   crypto: 3.0.7
   dart_mappable: 4.8.0
   desktop_drop: 0.8.4
