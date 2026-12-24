@@ -57,49 +57,12 @@ class SettingsTab extends StatelessWidget {
                   // Appearance section
                   const QuickSenderSectionHeader(title: 'Appearance'),
                   _SettingsRow(
-                    icon: Icons.contrast_rounded,
-                    title: t.settingsTab.general.brightness,
-                    trailing: QuickSenderSegmentedControl<ThemeMode>(
-                      value: vm.settings.theme,
-                      options: [
-                        (ThemeMode.system, t.settingsTab.general.brightnessOptions.system),
-                        (ThemeMode.light, t.settingsTab.general.brightnessOptions.light),
-                        (ThemeMode.dark, t.settingsTab.general.brightnessOptions.dark),
-                      ],
-                      onChanged: (theme) => vm.onChangeTheme(context, theme),
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  _SettingsRow(
                     icon: Icons.auto_awesome_rounded,
                     title: t.settingsTab.general.animations,
                     subtitle: 'Turn off to disable all motion',
                     trailing: QuickSenderSwitch(
                       value: vm.settings.enableAnimations,
                       onChanged: (v) async => ref.notifier(settingsProvider).setEnableAnimations(v),
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  _SettingsRow(
-                    icon: Icons.palette_outlined,
-                    title: t.settingsTab.general.color,
-                    trailing: CustomDropdownButton<ColorMode>(
-                      value: vm.settings.colorMode,
-                      items: vm.colorModes.map((colorMode) {
-                        final label = switch (colorMode) {
-                          ColorMode.system => t.settingsTab.general.colorOptions.system,
-                          ColorMode.quickSender => 'Quick Sender',
-                          ColorMode.oled => t.settingsTab.general.colorOptions.oled,
-                          ColorMode.yaru => 'Yaru',
-                          ColorMode.custom => t.settingsTab.general.colorOptions.custom,
-                        };
-                        return DropdownMenuItem(
-                          value: colorMode,
-                          alignment: Alignment.center,
-                          child: Text(label, overflow: TextOverflow.ellipsis),
-                        );
-                      }).toList(),
-                      onChanged: (colorMode) => vm.onChangeColorMode(context, colorMode),
                     ),
                   ),
                   const SizedBox(height: 10),

@@ -112,7 +112,13 @@ ThemeData getTheme(ColorMode colorMode, Color customColor, Brightness brightness
 }
 
 ThemeData _getQuickSenderTheme(ColorMode colorMode, Color customColor, Brightness brightness, DynamicColors? dynamicColors) {
-  final palette = brightness == Brightness.light ? QuickSenderPalette.light : QuickSenderPalette.dark;
+  var palette = brightness == Brightness.light ? QuickSenderPalette.light : QuickSenderPalette.dark;
+  if (colorMode == ColorMode.custom) {
+    palette = palette.copyWith(
+      accentA: customColor,
+      accentB: Color.lerp(customColor, Colors.white, 0.22) ?? customColor,
+    );
+  }
   final colorScheme = _determineColorScheme(colorMode, customColor, brightness, dynamicColors, palette);
 
   final inputBorder = OutlineInputBorder(

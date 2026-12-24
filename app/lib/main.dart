@@ -10,6 +10,7 @@ import 'package:quick_sender_app/provider/local_ip_provider.dart';
 import 'package:quick_sender_app/provider/network/server/server_provider.dart';
 import 'package:quick_sender_app/provider/settings_provider.dart';
 import 'package:quick_sender_app/provider/tv_provider.dart';
+import 'package:quick_sender_app/util/native/agneax_theme_watcher.dart';
 import 'package:quick_sender_app/util/native/platform_check.dart';
 import 'package:quick_sender_app/util/ui/dynamic_colors.dart';
 import 'package:quick_sender_app/widget/tv_text_field_shortcuts.dart';
@@ -86,23 +87,33 @@ class QuickSenderApp extends StatelessWidget {
             }
           },
           child: ShortcutWatcher(
-            child: MaterialApp(
-              title: t.appName,
-              locale: TranslationProvider.of(context).flutterLocale,
-              supportedLocales: AppLocaleUtils.supportedLocales,
-              localizationsDelegates: GlobalMaterialLocalizations.delegates,
-              debugShowCheckedModeBanner: false,
-              theme: getTheme(colorMode, customColor, Brightness.light, dynamicColors, isTv: isTv),
-              darkTheme: getTheme(colorMode, customColor, Brightness.dark, dynamicColors, isTv: isTv),
-              themeMode: colorMode == ColorMode.oled ? ThemeMode.dark : themeMode,
-              builder: (context, child) => WindowBrightnessWatcher(child: TvTextFieldShortcuts(child: child!)),
-              navigatorKey: context.read(navigationProvider).key,
-              home: RouterinoHome(
-                builder: () => const HomePage(
-                  initialTab: HomeTab.receive,
-                  appStart: true,
-                ),
-              ),
+            child: ValueListenableBuilder<AgneaXTheme?>(
+              valueListenable: AgneaXThemeWatcher.instance,
+              builder: (context, agneaxTheme, _) {
+                final effectiveColorMode = agneaxTheme != null ? ColorMode.custom : colorMode;
+                final effectiveCustomColor = agneaxTheme?.accentA ?? customColor;
+                final effectiveThemeMode = agneaxTheme != null
+                    ? (agneaxTheme.dark ? ThemeMode.dark : ThemeMode.light)
+                    : (colorMode == ColorMode.oled ? ThemeMode.dark : themeMode);
+                return MaterialApp(
+                  title: t.appName,
+                  locale: TranslationProvider.of(context).flutterLocale,
+                  supportedLocales: AppLocaleUtils.supportedLocales,
+                  localizationsDelegates: GlobalMaterialLocalizations.delegates,
+                  debugShowCheckedModeBanner: false,
+                  theme: getTheme(effectiveColorMode, effectiveCustomColor, Brightness.light, dynamicColors, isTv: isTv),
+                  darkTheme: getTheme(effectiveColorMode, effectiveCustomColor, Brightness.dark, dynamicColors, isTv: isTv),
+                  themeMode: effectiveThemeMode,
+                  builder: (context, child) => WindowBrightnessWatcher(child: TvTextFieldShortcuts(child: child!)),
+                  navigatorKey: context.read(navigationProvider).key,
+                  home: RouterinoHome(
+                    builder: () => const HomePage(
+                      initialTab: HomeTab.receive,
+                      appStart: true,
+                    ),
+                  ),
+                );
+              },
             ),
           ),
         ),
