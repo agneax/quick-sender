@@ -12,7 +12,7 @@
 #endif
 
 #define MyAppName "Quick Sender"
-#define MyAppVersion "1.0.4"
+#define MyAppVersion "1.0.5"
 #define MyAppPublisher "AgneaX"
 #define MyAppURL "https://quicksender.app"
 #define MyAppExeName "quick_sender_app.exe"

@@ -1,37 +1,158 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:pretty_qr_code/pretty_qr_code.dart';
 import 'package:quick_sender_app/config/theme.dart';
 import 'package:quick_sender_app/gen/strings.g.dart';
-import 'package:quick_sender_app/model/persistence/receive_history_entry.dart';
-import 'package:quick_sender_app/pages/receive_history_page.dart';
-import 'package:quick_sender_app/pages/web_share_page.dart';
+import 'package:quick_sender_app/model/state/server/web_share_state.dart';
 import 'package:quick_sender_app/provider/local_ip_provider.dart';
 import 'package:quick_sender_app/provider/network/server/server_provider.dart';
-import 'package:quick_sender_app/provider/receive_history_provider.dart';
 import 'package:quick_sender_app/provider/settings_provider.dart';
 import 'package:quick_sender_app/util/ip_helper.dart';
-import 'package:quick_sender_app/util/native/open_file.dart';
 import 'package:quick_sender_app/util/ui/snackbar.dart';
+import 'package:quick_sender_app/widget/dialogs/pin_dialog.dart';
+import 'package:quick_sender_app/widget/dialogs/zoom_dialog.dart';
 import 'package:quick_sender_app/widget/quick_sender_ui.dart';
-import 'package:quick_sender_isolates/util/file_size_helper.dart';
 import 'package:refena_flutter/refena_flutter.dart';
-import 'package:routerino/routerino.dart';
 
 enum _QuickSaveMode { off, favorites, on }
 
-class ReceiveTab extends StatelessWidget {
+class ReceiveTab extends StatefulWidget {
   const ReceiveTab({super.key});
+
+  @override
+  State<ReceiveTab> createState() => _ReceiveTabState();
+}
+
+class _ReceiveTabState extends State<ReceiveTab> with Refena {
+  int _selectedIpIndex = 0;
+  bool _ensuredWebUpload = false;
+  bool _restartingServer = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _ensureWebUploadEnabled();
+    });
+  }
+
+  Future<void> _ensureWebUploadEnabled() async {
+    if (_ensuredWebUpload || !mounted) {
+      return;
+    }
+    final serverState = ref.read(serverProvider);
+    if (serverState == null || serverState.web != null) {
+      return;
+    }
+    _ensuredWebUpload = true;
+    final settings = ref.read(settingsProvider);
+    try {
+      await ref
+          .notifier(serverProvider)
+          .restartServer(
+            alias: serverState.alias,
+            port: serverState.port,
+            https: serverState.https,
+            web: WebShareUpload(pin: settings.receivePin),
+          );
+    } catch (_) {
+      // Keep running even if web share restart fails.
+    }
+  }
+
+  Future<void> _toggleEncryption(bool https) async {
+    if (_restartingServer) return;
+    setState(() => _restartingServer = true);
+    try {
+      await ref.notifier(settingsProvider).setHttps(https);
+      final serverState = ref.read(serverProvider);
+      final settings = ref.read(settingsProvider);
+      final currentPin = serverState?.web?.pin ?? settings.receivePin;
+      await ref
+          .notifier(serverProvider)
+          .restartServer(
+            alias: settings.alias,
+            port: settings.port,
+            https: https,
+            web: WebShareUpload(pin: currentPin),
+          );
+    } catch (e) {
+      if (mounted) {
+        context.showSnackBar('Could not update encryption: $e');
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _restartingServer = false);
+      }
+    }
+  }
+
+  Future<void> _togglePin(String? currentPin) async {
+    if (_restartingServer) return;
+    if (currentPin != null) {
+      setState(() => _restartingServer = true);
+      try {
+        await ref.notifier(serverProvider).setWebPin(null);
+      } finally {
+        if (mounted) setState(() => _restartingServer = false);
+      }
+      return;
+    }
+
+    final newPin = await showDialog<String>(
+      context: context,
+      builder: (_) => const PinDialog(
+        obscureText: false,
+        generateRandom: true,
+      ),
+    );
+    if (newPin == null || newPin.isEmpty || !mounted) {
+      return;
+    }
+
+    setState(() => _restartingServer = true);
+    try {
+      final serverState = ref.read(serverProvider);
+      if (serverState?.web != null) {
+        await ref.notifier(serverProvider).setWebPin(newPin);
+      } else {
+        final settings = ref.read(settingsProvider);
+        await ref
+            .notifier(serverProvider)
+            .restartServer(
+              alias: settings.alias,
+              port: settings.port,
+              https: settings.https,
+              web: WebShareUpload(pin: newPin),
+            );
+      }
+    } finally {
+      if (mounted) setState(() => _restartingServer = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final p = Theme.of(context).qsPalette;
-    final alias = context.watch(settingsProvider.select((s) => s.alias));
-    final quickSave = context.watch(settingsProvider.select((s) => s.quickSave));
-    final quickSaveFromFavorites = context.watch(settingsProvider.select((s) => s.quickSaveFromFavorites));
+    final settings = context.watch(settingsProvider);
     final serverState = context.watch(serverProvider);
-    final localIps = context.watch(localIpProvider.select((s) => s.localIps));
-    final history = context.watch(receiveHistoryProvider);
+    final ips = context.watch(localIpProvider.select((s) => s.localIps));
 
-    final quickSaveMode = quickSave ? _QuickSaveMode.on : (quickSaveFromFavorites ? _QuickSaveMode.favorites : _QuickSaveMode.off);
+    final quickSaveMode = settings.quickSave
+        ? _QuickSaveMode.on
+        : (settings.quickSaveFromFavorites ? _QuickSaveMode.favorites : _QuickSaveMode.off);
+
+    final encrypted = serverState?.https ?? settings.https;
+    final port = serverState?.port ?? settings.port;
+    final pin = serverState?.web?.pin;
+    final safeIndex = ips.isEmpty ? 0 : _selectedIpIndex.clamp(0, ips.length - 1);
+    final activeIp = ips.isNotEmpty ? ips[safeIndex] : null;
+    final activeUrl = (serverState != null && activeIp != null) ? '${encrypted ? 'https' : 'http'}://$activeIp:$port' : null;
+    final activeUrlWithPin = switch ((activeUrl, pin)) {
+      (final String u, final String pVal) => '$u/?pin=${Uri.encodeQueryComponent(pVal)}',
+      (final String u, null) => u,
+      _ => null,
+    };
 
     final screenWidth = MediaQuery.sizeOf(context).width;
     final maxWidth = screenWidth >= 1200 ? 720.0 : 640.0;
@@ -48,7 +169,7 @@ class ReceiveTab extends StatelessWidget {
 
               // Device alias & IP header
               Text(
-                serverState?.alias ?? alias,
+                serverState?.alias ?? settings.alias,
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 30,
@@ -61,33 +182,215 @@ class ReceiveTab extends StatelessWidget {
               Text(
                 serverState == null
                     ? t.general.offline
-                    : (localIps.isEmpty ? '#${serverState.port}' : localIps.map((ip) => '$ip (#${ip.visualId})').join(' · ')),
+                    : (ips.isEmpty ? '#$port' : ips.map((ip) => '$ip (#${ip.visualId})').join(' · ')),
                 textAlign: TextAlign.center,
                 style: TextStyle(fontSize: 14, color: p.muted),
               ),
-              const SizedBox(height: 14),
-              Center(
-                child: Wrap(
-                  spacing: 10,
-                  runSpacing: 8,
-                  alignment: WrapAlignment.center,
+              const SizedBox(height: 18),
+
+              // Embedded QR + Link Receive Hero Card
+              QuickSenderCard(
+                padding: const EdgeInsets.all(22),
+                child: Column(
                   children: [
-                    OutlinedButton.icon(
-                      style: OutlinedButton.styleFrom(
-                        side: BorderSide(color: p.line),
-                        backgroundColor: p.card,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+                      decoration: BoxDecoration(
+                        color: (serverState != null ? p.accentB : p.warning).withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(99),
                       ),
-                      onPressed: () async {
-                        await context.push(() => const WebSharePage());
-                      },
-                      icon: Icon(Icons.language_rounded, size: 18, color: p.accentA),
-                      label: Text(
-                        t.receiveTab.link,
-                        style: TextStyle(color: p.text, fontWeight: FontWeight.w600),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(
+                            width: 8,
+                            height: 8,
+                            decoration: BoxDecoration(
+                              color: serverState != null ? p.accentB : p.warning,
+                              shape: BoxShape.circle,
+                            ),
+                          ),
+                          const SizedBox(width: 7),
+                          Text(
+                            serverState != null ? 'Live on port $port · ${encrypted ? 'HTTPS' : 'HTTP'}' : t.general.offline,
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              color: serverState != null ? p.accentB : p.warning,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
+                    const SizedBox(height: 14),
+
+                    Text(
+                      'Scan to send files here',
+                      style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: p.text),
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Scan with Quick Sender or open the link in any browser.',
+                      style: TextStyle(fontSize: 13, color: p.muted),
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 18),
+
+                    if (activeUrlWithPin != null)
+                      Container(
+                        padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(color: p.line),
+                          boxShadow: [
+                            BoxShadow(
+                              color: p.accentA.withValues(alpha: 0.12),
+                              blurRadius: 24,
+                              offset: const Offset(0, 8),
+                            ),
+                          ],
+                        ),
+                        child: SizedBox(
+                          width: 196,
+                          height: 196,
+                          child: PrettyQrView.data(
+                            errorCorrectLevel: QrErrorCorrectLevel.Q,
+                            data: activeUrlWithPin,
+                            decoration: const PrettyQrDecoration(
+                              shape: PrettyQrSmoothSymbol(
+                                roundFactor: 0.75,
+                                color: Color(0xFF14172B),
+                              ),
+                            ),
+                          ),
+                        ),
+                      )
+                    else
+                      Container(
+                        padding: const EdgeInsets.all(24),
+                        decoration: BoxDecoration(
+                          color: p.soft,
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                        child: Column(
+                          children: [
+                            Icon(Icons.wifi_off_rounded, size: 36, color: p.muted),
+                            const SizedBox(height: 8),
+                            Text(
+                              serverState == null ? 'Server is offline' : 'No local IP found',
+                              style: TextStyle(color: p.muted, fontWeight: FontWeight.w600),
+                            ),
+                          ],
+                        ),
+                      ),
+
+                    if (ips.length > 1) ...[
+                      const SizedBox(height: 14),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        alignment: WrapAlignment.center,
+                        children: [
+                          for (int i = 0; i < ips.length; i++)
+                            ChoiceChip(
+                              label: Text(ips[i], style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                              selected: i == safeIndex,
+                              onSelected: (_) => setState(() => _selectedIpIndex = i),
+                            ),
+                        ],
+                      ),
+                    ],
+
+                    if (activeUrl != null) ...[
+                      const SizedBox(height: 16),
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                        decoration: BoxDecoration(
+                          color: p.soft,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: p.line),
+                        ),
+                        child: SelectableText(
+                          activeUrl,
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700,
+                            color: p.text,
+                          ),
+                        ),
+                      ),
+                    ],
+
+                    if (pin != null) ...[
+                      const SizedBox(height: 10),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                        decoration: BoxDecoration(
+                          color: p.warning.withValues(alpha: 0.15),
+                          borderRadius: BorderRadius.circular(99),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(Icons.vpn_key_rounded, size: 15, color: p.warning),
+                            const SizedBox(width: 6),
+                            Text(
+                              'PIN: $pin',
+                              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: p.warning),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+
+                    if (activeUrl != null) ...[
+                      const SizedBox(height: 16),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: QuickSenderGradientButton(
+                              icon: Icons.content_copy_rounded,
+                              label: 'Copy link',
+                              onPressed: () async {
+                                await Clipboard.setData(ClipboardData(text: activeUrl));
+                                if (context.mounted) {
+                                  context.showSnackBar(t.general.copiedToClipboard);
+                                }
+                              },
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          OutlinedButton.icon(
+                            style: OutlinedButton.styleFrom(
+                              side: BorderSide(color: p.line),
+                              backgroundColor: p.card,
+                              minimumSize: const Size(0, 44),
+                              padding: const EdgeInsets.symmetric(horizontal: 14),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                            ),
+                            onPressed: () async {
+                              await showDialog(
+                                context: context,
+                                builder: (_) => ZoomDialog(
+                                  label: activeUrl,
+                                  listenIncomingWebDownloadRequests: false,
+                                  pin: pin,
+                                ),
+                              );
+                            },
+                            icon: Icon(Icons.tv_rounded, size: 18, color: p.text),
+                            label: Text(
+                              'Zoom',
+                              style: TextStyle(color: p.text, fontWeight: FontWeight.w600),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
                   ],
                 ),
               ),
@@ -138,7 +441,7 @@ class ReceiveTab extends StatelessWidget {
                         (_QuickSaveMode.on, t.general.on),
                       ],
                       onChanged: (mode) async {
-                        final notifier = context.ref.notifier(settingsProvider);
+                        final notifier = ref.notifier(settingsProvider);
                         switch (mode) {
                           case _QuickSaveMode.off:
                             await notifier.setQuickSave(false);
@@ -156,155 +459,117 @@ class ReceiveTab extends StatelessWidget {
                 ),
               ),
 
-              // History section
-              QuickSenderSectionHeader(
-                title: t.receiveHistoryPage.title,
-                trailing: history.isNotEmpty
-                    ? TextButton(
-                        onPressed: () async => context.push(() => const ReceiveHistoryPage()),
-                        child: const Text('View all'),
-                      )
-                    : null,
-              ),
-              if (history.isEmpty)
-                QuickSenderCard(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-                  child: Row(
-                    children: [
-                      Container(
-                        width: 40,
-                        height: 40,
-                        decoration: BoxDecoration(
-                          color: p.soft,
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Icon(Icons.inbox_rounded, size: 20, color: p.muted),
-                      ),
-                      const SizedBox(width: 14),
-                      Text(
-                        t.receiveHistoryPage.empty,
-                        style: TextStyle(color: p.muted, fontSize: 13.5),
-                      ),
-                    ],
-                  ),
-                )
-              else
-                Column(
-                  children: history.take(10).map((entry) {
-                    return Padding(
-                      padding: const EdgeInsets.only(bottom: 10),
-                      child: _HistoryRow(entry: entry),
-                    );
-                  }).toList(),
-                ),
+              // Link options
+              const QuickSenderSectionHeader(title: 'Link options'),
 
-              if (history.isNotEmpty) ...[
-                const SizedBox(height: 12),
-                Center(
-                  child: OutlinedButton.icon(
-                    style: OutlinedButton.styleFrom(
-                      side: BorderSide(color: p.line),
-                      backgroundColor: p.card,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+              QuickSenderCard(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 40,
+                      height: 40,
+                      decoration: BoxDecoration(color: p.soft, borderRadius: BorderRadius.circular(12)),
+                      child: Icon(Icons.bolt_rounded, size: 20, color: p.accentA),
                     ),
-                    onPressed: () async {
-                      final confirmed = await showDialog<bool>(
-                        context: context,
-                        builder: (ctx) => AlertDialog(
-                          title: Text(t.dialogs.historyClearDialog.title),
-                          content: Text(t.dialogs.historyClearDialog.content),
-                          actions: [
-                            TextButton(
-                              onPressed: () => Navigator.of(ctx).pop(false),
-                              child: Text(t.general.cancel),
-                            ),
-                            FilledButton(
-                              onPressed: () => Navigator.of(ctx).pop(true),
-                              child: Text(t.general.delete),
-                            ),
-                          ],
-                        ),
-                      );
-                      if (confirmed == true && context.mounted) {
-                        await context.ref.redux(receiveHistoryProvider).dispatchAsync(RemoveAllHistoryEntriesAction());
-                      }
-                    },
-                    icon: Icon(Icons.delete_outline_rounded, size: 18, color: p.text),
-                    label: Text(
-                      t.receiveHistoryPage.deleteHistory,
-                      style: TextStyle(color: p.text, fontWeight: FontWeight.w600),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            t.webSharePage.autoAccept,
+                            style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5, color: p.text),
+                          ),
+                          Text('Skip approval prompt for browser requests', style: TextStyle(fontSize: 12.5, color: p.muted)),
+                        ],
+                      ),
                     ),
-                  ),
+                    const SizedBox(width: 10),
+                    QuickSenderSwitch(
+                      value: settings.receiveViaLinkAutoAccept,
+                      onChanged: (v) async => ref.notifier(settingsProvider).setReceiveViaLinkAutoAccept(v),
+                    ),
+                  ],
                 ),
-              ],
+              ),
+              const SizedBox(height: 10),
+
+              QuickSenderCard(
+                onTap: () => _togglePin(pin),
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 40,
+                      height: 40,
+                      decoration: BoxDecoration(color: p.soft, borderRadius: BorderRadius.circular(12)),
+                      child: Icon(Icons.pin_outlined, size: 20, color: p.accentA),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            t.webSharePage.requirePin,
+                            style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5, color: p.text),
+                          ),
+                          Text(
+                            pin != null ? t.webSharePage.pinHint(pin: pin) : 'Protect link with a one-time PIN',
+                            style: TextStyle(fontSize: 12.5, color: pin != null ? p.warning : p.muted),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    QuickSenderSwitch(
+                      value: pin != null,
+                      onChanged: (_) => _togglePin(pin),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 10),
+
+              QuickSenderCard(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 40,
+                      height: 40,
+                      decoration: BoxDecoration(color: p.soft, borderRadius: BorderRadius.circular(12)),
+                      child: Icon(Icons.lock_outline_rounded, size: 20, color: p.accentA),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            t.webSharePage.encryption,
+                            style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5, color: p.text),
+                          ),
+                          Text(
+                            encrypted ? t.webSharePage.encryptionHint : 'Use HTTP for easiest browser compatibility',
+                            style: TextStyle(fontSize: 12.5, color: encrypted ? p.warning : p.muted),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    QuickSenderSwitch(
+                      value: encrypted,
+                      onChanged: _toggleEncryption,
+                    ),
+                  ],
+                ),
+              ),
               const SizedBox(height: 24),
             ],
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _HistoryRow extends StatelessWidget {
-  final ReceiveHistoryEntry entry;
-
-  const _HistoryRow({required this.entry});
-
-  @override
-  Widget build(BuildContext context) {
-    final p = Theme.of(context).qsPalette;
-    return QuickSenderCard(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      onTap: entry.path != null
-          ? () async {
-              try {
-                await openFile(context, entry.fileType, entry.path!);
-              } catch (e) {
-                if (context.mounted) {
-                  context.showSnackBar('Could not open file: $e');
-                }
-              }
-            }
-          : null,
-      child: Row(
-        children: [
-          Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(
-              color: p.soft,
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Icon(
-              entry.isMessage ? Icons.chat_bubble_outline_rounded : Icons.arrow_downward_rounded,
-              size: 18,
-              color: p.accentA,
-            ),
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  entry.fileName,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: p.text),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  'from ${entry.senderAlias} · ${entry.fileSize.asReadableFileSize} · ${entry.timestampString(context)}',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 12.5, color: p.muted),
-                ),
-              ],
-            ),
-          ),
-        ],
       ),
     );
   }

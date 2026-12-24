@@ -6,6 +6,7 @@ import 'package:quick_sender_app/config/init.dart';
 import 'package:quick_sender_app/config/theme.dart';
 import 'package:quick_sender_app/gen/strings.g.dart';
 import 'package:quick_sender_app/pages/home_page_controller.dart';
+import 'package:quick_sender_app/pages/tabs/history_tab.dart';
 import 'package:quick_sender_app/pages/tabs/receive_tab.dart';
 import 'package:quick_sender_app/pages/tabs/send_tab.dart';
 import 'package:quick_sender_app/pages/tabs/settings_tab.dart';
@@ -21,6 +22,7 @@ import 'package:refena_flutter/refena_flutter.dart';
 enum HomeTab {
   receive(Icons.download_rounded),
   send(Icons.send_rounded),
+  history(Icons.history_rounded),
   settings(Icons.settings_rounded)
   ;
 
@@ -34,6 +36,8 @@ enum HomeTab {
         return t.receiveTab.title;
       case HomeTab.send:
         return t.sendTab.title;
+      case HomeTab.history:
+        return t.receiveHistoryPage.title;
       case HomeTab.settings:
         return t.settingsTab.title;
     }
@@ -184,6 +188,7 @@ class _HomePageState extends State<HomePage> with Refena {
                         children: const [
                           ReceiveTab(),
                           SendTab(),
+                          HistoryTab(),
                           SettingsTab(),
                         ],
                       ),
